@@ -5,34 +5,71 @@
 <title>SoC 结构与地址空间 — 交互图</title>
 <style>
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
     margin: 0; display: flex; height: 100vh; overflow: hidden;
     font-family: "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
     background: #fbfcfe; color: #1c2430;
   }
-  #left { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
-  #bar {
-    display: flex; gap: 10px; align-items: center; padding: 8px 12px;
-    border-bottom: 1px solid #dde3ec; background: #f2f5fa; flex: 0 0 auto;
-  }
-  #bar h1 { font-size: 13px; font-weight: 600; margin: 0 8px 0 0; white-space: nowrap; }
-  #q {
-    flex: 0 0 220px; padding: 4px 8px; font-size: 12px; border-radius: 5px;
-    border: 1px solid #c3ccda; background: #fff; color: inherit;
-  }
-  #bar button {
-    padding: 4px 10px; font-size: 12px; border-radius: 5px; cursor: pointer;
-    border: 1px solid #c3ccda; background: #fff; color: inherit;
-  }
-  #bar button:hover { background: #e8eef8; }
-  #hint { font-size: 11px; color: #6b7a8d; margin-left: auto; }
-  #stage { flex: 1 1 auto; overflow: auto; padding: 10px; }
-  #stage svg { width: calc(100% * var(--z, 1)); height: auto; display: block; }
-  #zlab { font-size: 11px; color: #6b7a8d; min-width: 38px; text-align: right; }
 
-  /* ---------- 高亮 / 变暗 ---------- */
-  #stage.focus g.node, #stage.focus g.edge { transition: opacity .12s linear; }
-  /* 未选中：变浅 + 去色；选中：保持原色并加深描边 */
+  /* ---------- 画布 ---------- */
+  #stage { flex: 1 1 auto; overflow: auto; padding: 8px; min-width: 0; }
+  #stage svg { width: calc(100% * var(--z, 1)); height: auto; display: block; }
+
+  /* ---------- 可折叠侧栏 ---------- */
+  #side {
+    flex: 0 0 300px; width: 300px; overflow: auto; padding: 12px;
+    border-left: 1px solid #dde3ec; background: #f7f9fc; font-size: 12px; line-height: 1.6;
+    transition: flex-basis .18s ease, width .18s ease, padding .18s ease;
+  }
+  body.side-closed #side {
+    flex-basis: 0; width: 0; padding: 0; border-left: none; overflow: hidden;
+  }
+  #side h2 { font-size: 13px; margin: 0 0 6px; }
+  #side h3 { font-size: 12px; margin: 0 0 6px; color: #465568; }
+  #side .sec + .sec { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #dde3ec; }
+  #side .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  #side .row > button { flex: 0 0 auto; }
+  #q {
+    width: 100%; padding: 4px 8px; font-size: 12px; border-radius: 5px;
+    border: 1px solid #c3ccda; background: #fff; color: inherit;
+  }
+  #side button {
+    padding: 4px 9px; font-size: 12px; border-radius: 5px; cursor: pointer;
+    border: 1px solid #c3ccda; background: #fff; color: inherit;
+  }
+  #side button:hover { background: #e8eef8; }
+  #zlab { font-size: 11px; color: #6b7a8d; min-width: 36px; text-align: center; }
+
+  #panel .node-name { font-weight: 700; color: #0b3d91; word-break: break-all; }
+  #panel .grp { margin: 8px 0 0; }
+  #panel .grp-title { font-weight: 600; margin-bottom: 3px; }
+  #panel .out { color: #147d3f; }
+  #panel .in  { color: #b3261e; }
+  #panel ul { margin: 0; padding-left: 16px; }
+  #panel li { margin: 2px 0; }
+  #panel .lbl { color: #6b7a8d; }
+  #panel .ph { color: #7b8798; }
+  .legend { font-size: 11px; color: #6b7a8d; }
+  .legend .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle;
+                 margin-right: 6px; border-radius: 2px; }
+
+  /* ---------- 折叠开关（贴右侧边缘） ---------- */
+  #toggle {
+    position: fixed; right: 300px; top: 50%; transform: translateY(-50%);
+    width: 20px; height: 64px; padding: 0; cursor: pointer;
+    border: 1px solid #c3ccda; border-right: none; border-radius: 6px 0 0 6px;
+    background: #eef3fb; color: #465568; font-size: 11px; line-height: 1;
+    transition: right .18s ease; z-index: 10;
+  }
+  body.side-closed #toggle { right: 0; border-radius: 6px 0 0 6px; }
+  #toggle:hover { background: #dfe9f8; }
+
+  /* ---------- 选中：深色；未选中：变浅去色 ---------- */
+  g.node, g.edge { cursor: pointer; }
+  g.edge .hit { stroke: transparent; stroke-width: 16; fill: none;
+                 pointer-events: stroke; cursor: pointer; }
+
   #stage.focus g.node { opacity: .13; filter: grayscale(1); }
   #stage.focus g.edge { opacity: .10; filter: grayscale(1); }
   #stage.focus g.node.hl,
@@ -43,9 +80,9 @@
   #stage.focus g.edge.hl-in,
   #stage.focus g.edge.hl-one { opacity: 1; filter: none; }
 
-  #stage.focus g.node.hl ellipse, #stage.focus g.node.hl polygon, #stage.focus g.node.hl path {
-    stroke: #0b3d91 !important; stroke-width: 3px !important;
-    fill: #cfe0ff !important;
+  #stage.focus g.node.hl ellipse, #stage.focus g.node.hl polygon,
+  #stage.focus g.node.hl path {
+    stroke: #0b3d91 !important; stroke-width: 3px !important; fill: #cfe0ff !important;
   }
   #stage.focus g.node.hl-src ellipse, #stage.focus g.node.hl-src polygon,
   #stage.focus g.node.hl-src path {
@@ -63,46 +100,10 @@
   #stage.focus g.edge.hl-one polygon { fill: #0b3d91 !important; stroke: #0b3d91 !important; }
   #stage.focus g.edge.hl-out text, #stage.focus g.edge.hl-in text,
   #stage.focus g.edge.hl-one text { font-weight: 700; }
-
-  g.node, g.edge { cursor: pointer; }
-  g.node:hover, g.edge:hover { filter: brightness(0.97); }
-  /* 细线难以点中：给每条边叠一条透明加粗的命中路径 */
-  g.edge .hit { stroke: transparent; stroke-width: 16; fill: none; pointer-events: stroke; cursor: pointer; }
-
-  /* ---------- 右侧面板 ---------- */
-  #side {
-    flex: 0 0 300px; border-left: 1px solid #dde3ec; background: #f7f9fc;
-    padding: 12px; overflow: auto; font-size: 12px; line-height: 1.6;
-  }
-  #side h2 { font-size: 13px; margin: 0 0 8px; }
-  #side .node-name { font-weight: 700; color: #1f6feb; word-break: break-all; }
-  #side .grp { margin: 10px 0 0; }
-  #side .grp-title { font-weight: 600; margin-bottom: 4px; }
-  #side .out { color: #147d3f; }
-  #side .in  { color: #b3261e; }
-  #side ul { margin: 0; padding-left: 16px; }
-  #side li { margin: 2px 0; }
-  #side .lbl { color: #6b7a8d; }
-  #side .ph { color: #7b8798; }
-  #side .legend { margin-top: 14px; font-size: 11px; color: #6b7a8d; }
-  #side .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle;
-               margin-right: 6px; border-radius: 2px; }
 </style>
 </head>
-<body>
-<div id="left">
-  <div id="bar">
-    <h1>SoC 结构与地址空间</h1>
-    <input id="q" placeholder="搜索节点…">
-    <button id="reset">重置 (Esc)</button>
-    <button id="zoomout" title="缩小">−</button>
-    <span id="zlab">100%</span>
-    <button id="zoomin" title="放大">＋</button>
-    <button id="fit">适应宽度</button>
-    <button id="actual" title="按原始像素显示">1:1</button>
-    <span id="hint">点击节点或连线高亮，点击空白处取消</span>
-  </div>
-  <div id="stage"><!-- Generated by graphviz version 16.1.2 (0)
+<body class="side-open">
+<div id="stage"><!-- Generated by graphviz version 16.1.2 (0)
  -->
 <!-- Title: soc Pages: 1 -->
 <svg
@@ -350,23 +351,45 @@
 </g>
 </svg>
 </div>
-</div>
-<div id="side">
-  <h2>关联关系</h2>
-  <div id="panel"><span class="ph">点击图中节点或连线</span></div>
-  <div class="legend">
-    <div><span class="sw" style="background:#1f6feb"></span>选中对象</div>
-    <div><span class="sw" style="background:#147d3f"></span>出边 / 数据流向下游</div>
-    <div><span class="sw" style="background:#b3261e"></span>入边 / 数据流来自上游</div>
-    <div>Esc 或点击空白处取消固定</div>
+
+<aside id="side">
+  <div class="sec">
+    <h2>关联关系</h2>
+    <div id="panel"><span class="ph">点击图中节点或连线</span></div>
   </div>
-</div>
+
+  <div class="sec">
+    <h3>查找 / 缩放</h3>
+    <input id="q" placeholder="搜索节点名…">
+    <div class="row">
+      <button id="zoomout" title="缩小">−</button>
+      <span id="zlab">100%</span>
+      <button id="zoomin" title="放大">＋</button>
+    </div>
+    <div class="row">
+      <button id="fit">适应宽度</button>
+      <button id="actual" title="按原始像素显示">1:1</button>
+      <button id="reset">重置</button>
+    </div>
+  </div>
+
+  <div class="sec legend">
+    <div><span class="sw" style="background:#0b3d91"></span>选中对象（深色）</div>
+    <div><span class="sw" style="background:#147d3f"></span>出边（指向下游）</div>
+    <div><span class="sw" style="background:#b3261e"></span>入边（来自上游）</div>
+    <div style="margin-top:6px">只响应点击：选中后鼠标移开不会变；点空白或按 Esc 取消。</div>
+  </div>
+</aside>
+
+<button id="toggle" title="展开 / 收起侧栏">›</button>
+
 <script>
 (function () {
   const stage = document.getElementById('stage');
   const svg = stage.querySelector('svg');
   const panel = document.getElementById('panel');
   const q = document.getElementById('q');
+  const body = document.body;
 
   if (!svg) { panel.textContent = '没有找到 svg'; return; }
   svg.removeAttribute('width');
@@ -374,7 +397,7 @@
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
 
   const nodes = Array.from(svg.querySelectorAll('g.node'));
-  const edges = Array.from(svg.querySelectorAll('g.edge'));
+  const edgeGroups = Array.from(svg.querySelectorAll('g.edge'));
   const byId = new Map();
   nodes.forEach(function (g) {
     const t = g.querySelector('title');
@@ -382,21 +405,27 @@
   });
 
   const GRAPH_EDGES = [];
-  edges.forEach(function (g) {
+  edgeGroups.forEach(function (g) {
     const t = g.querySelector('title');
     if (!t) return;
     const raw = t.textContent.trim();
-    const i = raw.indexOf('-');
-    // 图节点 id 里不会有 '-', 但 title 形如 "a->b"；用 '->' 分割
     const k = raw.lastIndexOf('>');
     if (k < 0) return;
     const src = raw.slice(0, k - 1).replace(/-+$/, '');
     const dst = raw.slice(k + 1);
     const lblEl = g.querySelector('text');
     GRAPH_EDGES.push({ g: g, src: src, dst: dst, label: lblEl ? lblEl.textContent.trim() : '' });
+    // 透明加粗命中层，方便点中很细的连线
+    const p = g.querySelector('path');
+    if (p) {
+      const hit = p.cloneNode(false);
+      hit.setAttribute('class', 'hit');
+      hit.removeAttribute('stroke-dasharray');
+      g.insertBefore(hit, g.firstChild);
+    }
   });
 
-  const outMap = new Map();   // node -> [edge]
+  const outMap = new Map();
   const inMap = new Map();
   GRAPH_EDGES.forEach(function (e) {
     if (!outMap.has(e.src)) outMap.set(e.src, []);
@@ -405,13 +434,13 @@
     inMap.get(e.dst).push(e);
   });
 
-  let pinned = null;   // {kind:'node'|'edge', key}
+  let selected = null;   // {kind:'node'|'edge', key}
 
   function clearMarks() {
     nodes.forEach(function (g) {
       g.classList.remove('hl', 'hl-src', 'hl-dst', 'hl-match');
     });
-    edges.forEach(function (g) { g.classList.remove('hl-out', 'hl-in', 'hl-one'); });
+    edgeGroups.forEach(function (g) { g.classList.remove('hl-out', 'hl-in', 'hl-one'); });
   }
 
   function showNode(id) {
@@ -474,39 +503,30 @@
   }
 
   function reset() {
-    pinned = null;
+    selected = null;
     stage.classList.remove('focus');
     clearMarks();
     panel.innerHTML = '<span class="ph">点击图中节点或连线</span>';
   }
 
+  // 只有点击才会改变高亮（悬停不做任何事）
   nodes.forEach(function (g) {
     const t = g.querySelector('title');
     if (!t) return;
     const id = t.textContent.trim();
-    g.addEventListener('mouseenter', function () { if (!pinned) showNode(id); });
     g.addEventListener('click', function (ev) {
       ev.stopPropagation();
-      if (pinned && pinned.kind === 'node' && pinned.key === id) { reset(); return; }
-      pinned = { kind: 'node', key: id };
+      if (selected && selected.kind === 'node' && selected.key === id) { reset(); return; }
+      selected = { kind: 'node', key: id };
       showNode(id);
     });
   });
 
   GRAPH_EDGES.forEach(function (e) {
-    // 透明加粗命中层，方便点中很细的连线
-    const p = e.g.querySelector('path');
-    if (p) {
-      const hit = p.cloneNode(false);
-      hit.setAttribute('class', 'hit');
-      hit.removeAttribute('stroke-dasharray');
-      e.g.insertBefore(hit, e.g.firstChild);
-    }
-    e.g.addEventListener('mouseenter', function () { if (!pinned) showEdge(e); });
     e.g.addEventListener('click', function (ev) {
       ev.stopPropagation();
-      if (pinned && pinned.kind === 'edge' && pinned.key === e.g.id) { reset(); return; }
-      pinned = { kind: 'edge', key: e.g.id };
+      if (selected && selected.kind === 'edge' && selected.key === e.g.id) { reset(); return; }
+      selected = { kind: 'edge', key: e.g.id };
       showEdge(e);
     });
   });
@@ -517,11 +537,11 @@
   stage.addEventListener('click', function () { reset(); });
   document.getElementById('reset').addEventListener('click', reset);
 
-  // 搜索：高亮名字包含关键词的节点
+  // 搜索：高亮名字包含关键词的节点（也不依赖鼠标位置）
   q.addEventListener('input', function () {
     const k = q.value.trim().toLowerCase();
     if (!k) { reset(); return; }
-    pinned = null;
+    selected = null;
     stage.classList.add('focus');
     clearMarks();
     let n = 0;
@@ -545,21 +565,34 @@
   document.getElementById('zoomin').addEventListener('click', function () { zoom += 0.2; applyZoom(); });
   document.getElementById('zoomout').addEventListener('click', function () { zoom -= 0.2; applyZoom(); });
   document.getElementById('fit').addEventListener('click', function () { zoom = 1; applyZoom(); stage.scrollTo(0, 0); });
-  document.getElementById('actual').addEventListener('click', function () {
-    // 让 svg 按 1 个用户单位 ≈ 1 px 显示，文字最清晰
+  function zoomActual() {
     const vb = svg.viewBox && svg.viewBox.baseVal;
     const w = vb && vb.width ? vb.width : svg.getBoundingClientRect().width;
-    const sw = stage.clientWidth - 20;
+    const sw = stage.clientWidth - 16;
     if (w && sw > 0) { zoom = w / sw; applyZoom(); }
-  });
-  // Ctrl + 滚轮缩放
+  }
+  document.getElementById('actual').addEventListener('click', function () { zoomActual(); stage.scrollTo(0, 0); });
   stage.addEventListener('wheel', function (ev) {
     if (!ev.ctrlKey) return;
     ev.preventDefault();
     zoom += ev.deltaY < 0 ? 0.1 : -0.1;
     applyZoom();
   }, { passive: false });
-  applyZoom();
+  // 默认按 1:1 显示（宽幅图在 100% 下文字太小），需要全貌时点“适应宽度”
+  zoomActual();
+
+  // 侧栏折叠
+  const toggle = document.getElementById('toggle');
+  function syncToggle() {
+    const closed = body.classList.contains('side-closed');
+    toggle.textContent = closed ? '<' : '>';
+    toggle.title = closed ? '展开侧栏' : '收起侧栏';
+  }
+  toggle.addEventListener('click', function () {
+    body.classList.toggle('side-closed');
+    syncToggle();
+  });
+  syncToggle();
 })();
 </script>
 </body>
