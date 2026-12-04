@@ -7,10 +7,11 @@ SIM := sim
 HEX := $(SRC)/program.hex
 
 CORE_SRCS := $(SRC)/32bit_alu.v $(SRC)/control.v $(SRC)/alu_decoder.v \
-             $(SRC)/imm_gen.v $(SRC)/ram.v $(SRC)/regfile.v \
+             $(SRC)/imm_gen.v $(SRC)/csr.v $(SRC)/sys_dec.v \
+             $(SRC)/ram.v $(SRC)/regfile.v \
              $(SRC)/rom.v $(SRC)/rv32i_core.v $(SRC)/rv32i_single.v
 
-SOC_SRCS := $(CORE_SRCS) $(SRC)/mmio.v $(SRC)/soc_top.v \
+SOC_SRCS := $(CORE_SRCS) $(SRC)/rv32i_pipe.v $(SRC)/mmio.v $(SRC)/soc_top.v \
             $(wildcard $(SRC)/periph/*.v)
 
 .PHONY: all core run decodetest memtest regfile regress regress-pipe compare soc soc-pipe asm gui diagrams netlist check clean

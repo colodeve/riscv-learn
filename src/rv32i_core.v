@@ -1,16 +1,17 @@
 `timescale 1ns/1ps
-// RV32I 多周期数据通路（IF / ID / EX / MEM / WB）。
+// RV32I 多周期数据通路（IF / ID / EX / MEM / WB）+ 机器模式 CSR。
 //
 // 与单周期版本对外接口保持一致（只多了 dmem_ready），语义完全相同：
 //   - 每条指令固定 5 拍（S_MEM 可等待 dmem_ready 而延长）
-//   - ecall / ebreak 进入 S_HALT，冻结 PC
+//   - mtvec == 0（未安装处理程序）时：ecall 进 S_HALT 冻结 PC，兼容旧测试程序
+//   - mtvec != 0 时：ecall/ebreak/非法指令/非对齐访存按 RISC-V 规范陷入 mtvec
 //
 // 每拍做什么
-//   IF  : imem_addr = pc，锁存 ir / ir_pc
+//   IF  : imem_addr = pc，锁存 ir / ir_pc；中断在这一拍检查（指令边界）
 //   ID  : 读寄存器 -> A/B；imm / control / alu_decoder 由 ir 组合产生
-//   EX  : ALU 结果 -> alu_out；分支/jal/jalr 目标 -> pc_next
+//   EX  : ALU 结果 -> alu_out；分支/jal/jalr 目标 -> pc_next；CSR 读/写、mret、异常判定
 //   MEM : dmem 读写（等 dmem_ready）
-//   WB  : 写回寄存器、更新 PC
+//   WB  : 写回寄存器（含 CSR 旧值）、更新 PC
 module rv32i_core (
     input  wire        clk,
     input  wire        rst_n,
@@ -44,6 +45,7 @@ module rv32i_core (
   reg [31:0] a_reg, b_reg;      // ID 锁存的源操作数
   reg [31:0] alu_out, mdr;      // EX / MEM 锁存的结果
   reg [31:0] pc_next;
+  reg [31:0] csr_old;           // EX 读到的 CSR 旧值，WB 写回 rd
   reg        halt;
   reg [31:0] instret;
 
@@ -87,12 +89,15 @@ module rv32i_core (
       .alu_op(alu_op)
   );
 
+  // CSR / 异常信号在 ALU 之后定义（非对齐判定需要 alu_result）
+  wire csr_wb;
+
   // ---------------- 寄存器堆 ----------------
   wire [31:0] rs1_data, rs2_data, wdata;
 
   regfile u_rf (
       .clk(clk),
-      .we((state == S_WB) && reg_write && legal),
+      .we((state == S_WB) && ((reg_write && legal) || csr_wb)),
       .rs1(rs1),
       .rs2(rs2),
       .rd(rd),
@@ -134,8 +139,78 @@ module rv32i_core (
                                : (jal | (branch & branch_cond)) ? (ir_pc + imm)
                                                                 : pc_plus4;
 
+  // ---------------- SYSTEM / CSR ----------------
+  wire        sys_csr_en, sys_csr_imm, sys_ecall, sys_ebreak, sys_mret, sys_wfi, sys_illegal;
+  wire [11:0] sys_csr_addr;
+  wire [1:0]  sys_csr_op;
+  wire [4:0]  sys_csr_uimm;
+
+  sys_dec u_sys (
+      .instr(ir),
+      .is_sys(),
+      .csr_en(sys_csr_en),
+      .csr_imm(sys_csr_imm),
+      .csr_addr(sys_csr_addr),
+      .csr_op(sys_csr_op),
+      .csr_uimm(sys_csr_uimm),
+      .ecall(sys_ecall),
+      .ebreak(sys_ebreak),
+      .mret(sys_mret),
+      .wfi(sys_wfi),
+      .illegal(sys_illegal)
+  );
+
+  wire [31:0] csr_rdata, csr_mtvec, csr_mepc, csr_mstatus;
+  wire        csr_exists, csr_writable, csr_irq;
+  wire [3:0]  csr_irq_cause;
+
+  // 写意图与非法判定：source 为 0 的 CSRRS/CSRRC 不写，不做只读检查
+  wire [31:0] csr_src = sys_csr_imm ? {27'd0, sys_csr_uimm} : a_reg;
+  wire        csr_write_intent = sys_csr_en && (sys_csr_op == 2'b01 || csr_src != 32'd0);
+  wire        csr_bad = sys_csr_en && (!csr_exists || (csr_write_intent && !csr_writable));
+  wire [31:0] csr_wdata = (sys_csr_op == 2'b01) ? csr_src :
+                          (sys_csr_op == 2'b10) ? (csr_rdata | csr_src) :
+                                                  (csr_rdata & ~csr_src);
+
+  // EX 级异常判定
+  wire ex_is_mem     = (opcode == 7'b0000011) || (opcode == 7'b0100011);
+  wire ex_misaligned = ex_is_mem &&
+                       ((funct3[1:0] == 2'b01 && alu_result[0]) ||
+                        (funct3[1:0] == 2'b10 && alu_result[1:0] != 2'b00));
+  wire ex_illegal    = !legal || sys_illegal || csr_bad;
+  wire ex_exception  = ex_illegal || ex_misaligned || sys_ecall || sys_ebreak;
+  wire trap_enabled  = (csr_mtvec != 32'd0);
+  wire ex_trap       = (state == S_EX) && trap_enabled && ex_exception;
+  wire [3:0] ex_cause = ex_illegal ? 4'd2 :
+                        ex_misaligned ? ((opcode == 7'b0100011) ? 4'd6 : 4'd4) :
+                        sys_ebreak ? 4'd3 : 4'd11;
+  wire [31:0] ex_tval = ex_illegal ? ir : ex_misaligned ? alu_result : 32'd0;
+  wire irq_in_if      = (state == S_IF) && trap_enabled && csr_irq;
+
+  csr u_csr (
+      .clk(clk), .rst_n(rst_n),
+      .addr(sys_csr_addr),
+      .we(sys_csr_en && !csr_bad && csr_write_intent && (state == S_EX) && !ex_trap),
+      .wdata(csr_wdata),
+      .rdata(csr_rdata), .exists(csr_exists), .writable(csr_writable),
+      .trap(ex_trap || irq_in_if),
+      .trap_is_int(irq_in_if),
+      .trap_cause(irq_in_if ? csr_irq_cause : ex_cause),
+      .trap_pc(irq_in_if ? pc : ir_pc),
+      .trap_tval(irq_in_if ? 32'd0 : ex_tval),
+      .mret((state == S_EX) && sys_mret && !ex_trap),
+      .mip_i(32'd0),
+      .instret_inc(state == S_WB),
+      .mtvec_o(csr_mtvec), .mepc_o(csr_mepc), .mstatus_o(csr_mstatus),
+      .irq_o(csr_irq), .irq_cause_o(csr_irq_cause)
+  );
+
+  // CSR 指令合法时，WB 写回的 rd 值是 CSR 旧值
+  assign csr_wb = (state == S_WB) && sys_csr_en && !csr_bad;
+
   // ---------------- 写回数据 ----------------
-  assign wdata = wb_pc4     ? (ir_pc + 32'd4) :
+  assign wdata = sys_csr_en ? csr_old :
+                 wb_pc4     ? (ir_pc + 32'd4) :
                  mem_to_reg ? mdr             : alu_out;
 
   // ---------------- 存储器接口 ----------------
@@ -158,14 +233,21 @@ module rv32i_core (
       alu_out <= 32'd0;
       mdr     <= 32'd0;
       pc_next <= 32'd0;
+      csr_old <= 32'd0;
       halt    <= 1'b0;
       instret <= 32'd0;
     end else begin
       case (state)
         S_IF: begin
-          ir    <= imem_rdata;
-          ir_pc <= pc;
-          state <= S_ID;
+          if (irq_in_if) begin
+            // 指令边界响应中断：PC 直接跳到 mtvec，mepc 由 CSR 模块记录为当前 pc
+            pc    <= csr_mtvec;
+            state <= S_IF;
+          end else begin
+            ir    <= imem_rdata;
+            ir_pc <= pc;
+            state <= S_ID;
+          end
         end
 
         S_ID: begin
@@ -175,9 +257,20 @@ module rv32i_core (
         end
 
         S_EX: begin
-          alu_out <= alu_result;
-          pc_next <= pc_target;
-          state   <= S_MEM;
+          if (ex_trap) begin
+            // 同步异常：不写回、不访存，直接进陷阱入口
+            pc    <= csr_mtvec;
+            state <= S_IF;
+          end else if (sys_mret) begin
+            pc      <= csr_mepc;
+            instret <= instret + 32'd1;
+            state   <= S_IF;
+          end else begin
+            alu_out <= alu_result;
+            pc_next <= pc_target;
+            if (sys_csr_en && !csr_bad) csr_old <= csr_rdata;
+            state   <= S_MEM;
+          end
         end
 
         S_MEM: begin

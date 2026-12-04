@@ -26,6 +26,7 @@ module control (
                    OP_JALR   = 7'b1100111,
                    OP_LUI    = 7'b0110111,
                    OP_AUIPC  = 7'b0010111,
+                   OP_MISC_MEM = 7'b0001111,
                    OP_SYSTEM = 7'b1110011;
 
   localparam [1:0] ALUOP_ADD = 2'b00,
@@ -120,8 +121,12 @@ module control (
         alu_op_raw  = ALUOP_ADD;
       end
 
+      OP_MISC_MEM: begin
+        // FENCE / FENCE.I：本核无缓存与乱序，按空操作处理
+      end
+
       OP_SYSTEM: begin
-        // ecall / ebreak / csr*：目前无副作用，保持默认
+        // ecall / ebreak / csr* / mret / wfi：细分译码在 sys_dec，这里保持无副作用
       end
 
       default: begin

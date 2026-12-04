@@ -7,6 +7,8 @@
 支持: 标签、# / // 注释、.word / .word 数组、.align 2
 指令: R 型、I 型算术/移位、load/store、branch、lui/auipc、jal/jalr
 伪指令: li mv j jr ret nop beqz bnez ecall ebreak la
+CSR:    csrrw csrrs csrrc csrrwi csrrsi csrrci, csrr csrw csrs csrc csrwi csrsi csrci,
+        mret wfi fence fence.i
 """
 import argparse
 import re
@@ -38,6 +40,18 @@ STORE_TYPE = {"sb": 0b000, "sh": 0b001, "sw": 0b010}
 BRANCH_TYPE = {"beq": 0b000, "bne": 0b001, "blt": 0b100,
                "bge": 0b101, "bltu": 0b110, "bgeu": 0b111}
 
+# 机器模式 CSR 编号（够本项目的陷阱/计数测试用）
+CSR = {
+    "mstatus": 0x300, "misa": 0x301, "mie": 0x304, "mtvec": 0x305,
+    "mscratch": 0x340, "mepc": 0x341, "mcause": 0x342, "mtval": 0x343,
+    "mip": 0x344, "mcycle": 0xB00, "minstret": 0xB02,
+    "mcycleh": 0xB80, "minstreth": 0xB82,
+    "mvendorid": 0xF11, "marchid": 0xF12, "mimpid": 0xF13, "mhartid": 0xF14,
+}
+
+CSR_OP = {"csrrw": 0b001, "csrrs": 0b010, "csrrc": 0b011,
+          "csrrwi": 0b101, "csrrsi": 0b110, "csrrci": 0b111}
+
 
 def reg(tok):
     tok = tok.strip()
@@ -63,6 +77,24 @@ def imm(tok, labels):
         if tok not in labels:
             raise ValueError(f"未知标签: {tok}")
         return labels[tok]
+
+
+def csr(tok):
+    t = tok.strip().lower()
+    if t in CSR:
+        return CSR[t]
+    try:
+        v = int(t, 0)
+    except ValueError:
+        raise ValueError(f"未知 CSR: {tok}")
+    if not 0 <= v <= 0xFFF:
+        raise ValueError(f"CSR 编号越界: {tok}")
+    return v
+
+
+def enc_csr(f3, csr_addr, src, rd):
+    return ((csr_addr & 0xFFF) << 20) | ((src & 0x1F) << 15) | \
+           ((f3 & 0x7) << 12) | ((rd & 0x1F) << 7) | 0b1110011
 
 
 def enc_r(f7, rs2, rs1, f3, rd, op):
@@ -267,6 +299,29 @@ def assemble(src):
                 out.append(0x00000073)
             elif op == "ebreak":
                 out.append(0x00100073)
+            elif op == "mret":
+                out.append(0x30200073)
+            elif op == "wfi":
+                out.append(0x10500073)
+            elif op == "fence":
+                out.append(0x0FF0000F)
+            elif op == "fence.i":
+                out.append(0x0000100F)
+            elif op in CSR_OP:
+                f3 = CSR_OP[op]
+                if op.endswith("i"):
+                    src = imm(ops[2], labels) & 0x1F
+                else:
+                    src = reg(ops[2])
+                out.append(enc_csr(f3, csr(ops[1]), src, reg(ops[0])))
+            elif op == "csrr":                      # csrr rd, csr  -> csrrs rd, csr, x0
+                out.append(enc_csr(0b010, csr(ops[1]), 0, reg(ops[0])))
+            elif op in ("csrw", "csrs", "csrc"):    # csr?  csr, rs  -> csr? x0, csr, rs
+                f3 = {"csrw": 0b001, "csrs": 0b010, "csrc": 0b011}[op]
+                out.append(enc_csr(f3, csr(ops[0]), reg(ops[1]), 0))
+            elif op in ("csrwi", "csrsi", "csrci"): # csr?i csr, uimm -> csr?i x0, csr, uimm
+                f3 = {"csrwi": 0b101, "csrsi": 0b110, "csrci": 0b111}[op]
+                out.append(enc_csr(f3, csr(ops[0]), imm(ops[1], labels) & 0x1F, 0))
             else:
                 raise ValueError(f"不支持的指令: {op}")
         except Exception as e:
