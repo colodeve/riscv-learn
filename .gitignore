@@ -1,0 +1,19 @@
+# 编译 / 仿真产物
+build/
+sim/*.vvp
+sim/*.vcd
+*.vcd
+
+# Verilator / nvboard 生成物
+vsim/build/
+vsim/compile_flags.txt
+
+# 实验与练习目录（不随项目发布）
+labs/
+
+# 本机编辑器配置（含绝对路径）
+.vscode/
+
+# Python
+__pycache__/
+*.pyc

@@ -1,0 +1,111 @@
+IVERILOG ?= iverilog
+VVP      ?= vvp
+IVFLAGS  ?= -g2012
+
+SRC := src
+SIM := sim
+HEX := $(SRC)/program.hex
+
+CORE_SRCS := $(SRC)/32bit_alu.v $(SRC)/control.v $(SRC)/alu_decoder.v \
+             $(SRC)/imm_gen.v $(SRC)/ram.v $(SRC)/regfile.v \
+             $(SRC)/rom.v $(SRC)/rv32i_core.v $(SRC)/rv32i_single.v
+
+SOC_SRCS := $(CORE_SRCS) $(SRC)/mmio.v $(SRC)/soc_top.v \
+            $(wildcard $(SRC)/periph/*.v)
+
+.PHONY: all core run decodetest memtest regfile regress regress-pipe compare soc soc-pipe asm gui diagrams netlist check clean
+
+all: core
+
+# ------------------------- 单周期核 -------------------------
+core: $(SIM)/core.vvp
+
+$(SIM)/core.vvp: $(CORE_SRCS) $(SIM)/tb_single.v $(HEX)
+	$(IVERILOG) $(IVFLAGS) -o $@ $(CORE_SRCS) $(SIM)/tb_single.v
+
+run: $(SIM)/core.vvp
+	$(VVP) $(SIM)/core.vvp +hex=$(HEX)
+
+# ------------------------- 译码单元测试 -------------------------
+decodetest: $(SIM)/decode.vvp
+	$(VVP) $(SIM)/decode.vvp
+
+$(SIM)/decode.vvp: $(SRC)/32bit_alu.v $(SRC)/imm_gen.v $(SRC)/control.v \
+                   $(SRC)/alu_decoder.v $(SIM)/tb_decode.v
+	$(IVERILOG) $(IVFLAGS) -o $@ $^
+
+# ------------------------- 访存宽度测试 -------------------------
+memtest: $(SIM)/mem.vvp $(SRC)/program2.hex
+	$(VVP) $(SIM)/mem.vvp +hex=$(SRC)/program2.hex
+
+$(SIM)/mem.vvp: $(CORE_SRCS) $(SIM)/tb_mem.v
+	$(IVERILOG) $(IVFLAGS) -o $@ $(CORE_SRCS) $(SIM)/tb_mem.v
+
+# ------------------------- 寄存器堆测试 -------------------------
+regfile: $(SIM)/regfile.vvp
+	$(VVP) $(SIM)/regfile.vvp
+
+$(SIM)/regfile.vvp: $(SRC)/regfile.v $(SIM)/regfile_tb.v
+	$(IVERILOG) $(IVFLAGS) -o $@ $^
+
+# ------------------------- SoC 集成测试（约 15s）-------------------------
+soc: $(SIM)/soc.vvp
+	$(VVP) $(SIM)/soc.vvp
+
+$(SIM)/soc.vvp: $(SOC_SRCS) $(SIM)/tb_soc.v apps/demo.hex
+	$(IVERILOG) $(IVFLAGS) -o $@ -s tb_soc $(SOC_SRCS) $(SIM)/tb_soc.v
+
+## SoC 集成测试用五级流水线核跑
+soc-pipe:
+	$(IVERILOG) $(IVFLAGS) -o $(SIM)/soc_pipe.vvp -s tb_soc -Ptb_soc.USE_PIPE=1 $(SOC_SRCS) $(SIM)/tb_soc.v
+	$(VVP) $(SIM)/soc_pipe.vvp
+
+# ------------------------- 多程序回归 -------------------------
+regress:
+	python3 tools/regress.py
+
+## 同一批程序用五级流水线核跑（对比 CPI）
+regress-pipe:
+	python3 tools/regress.py --pipe
+
+## 多周期 vs 五级流水线：CPI 对比表
+compare:
+	python3 tools/regress.py --compare
+
+# ------------------------- 全部测试 -------------------------
+check: run memtest decodetest regfile regress soc
+
+# ------------------------- 工具 / GUI -------------------------
+asm:
+	python3 tools/rvas.py apps/demo.S -o apps/demo.hex
+
+gui:
+	$(MAKE) -C vsim
+	$(MAKE) -C vsim run
+
+# ------------------------- 结构图 -------------------------
+# 01 模块层次：yosys 导出 JSON -> hier_dot.py -> graphviz
+# 02/03/04：手写 .dot（数据通路 / 地址空间 / 状态机）
+# ref_*：yosys show 直接生成的原始网表图（EDA 视角，参考用）
+DIAG := docs/diagrams
+
+diagrams:
+	mkdir -p build/diagrams
+	yosys -q -p "read_verilog -sv src/*.v src/periph/*.v; \
+	             chparam -set FB_W 8 -set FB_H 8 -set IDX_W 6 vga; \
+	             chparam -set MEM_WORDS 64 soc_top; \
+	             hierarchy -top soc_top; proc; write_json build/diagrams/soc_top.json"
+	python3 tools/hier_dot.py build/diagrams/soc_top.json $(DIAG)/01_module_hierarchy.dot
+	for f in $(DIAG)/*.dot; do dot -Tsvg $$f -o $${f%.dot}.svg; done
+	@echo "图已生成到 $(DIAG)/"
+
+netlist:
+	yosys -q -p "read_verilog -sv src/*.v src/periph/*.v; \
+	             hierarchy -top rv32i_core; proc; opt_clean; \
+	             show -format svg -prefix $(DIAG)/ref_rv32i_core_netlist rv32i_core"
+
+
+clean:
+	rm -f $(SIM)/*.vvp $(SIM)/*.vcd
+	rm -rf build
+	$(MAKE) -C vsim clean

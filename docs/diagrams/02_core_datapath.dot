@@ -1,0 +1,71 @@
+digraph core {
+  graph [rankdir=TB, fontname="Noto Sans CJK SC", fontsize=12, nodesep=0.35, ranksep=0.30,
+         bgcolor="white", newrank=true,
+         label=<<B>RV32I 多周期数据通路</B><BR/><FONT POINT-SIZE="10">蓝色＝组合逻辑　黄色虚线＝跨拍锁存的寄存器　红＝WB 拍的回写路径</FONT>>,
+         labelloc="t"];
+  node [fontname="Noto Sans CJK SC", fontsize=10, shape=box, style="rounded,filled",
+        fillcolor="#eaf1fb", color="#8fa3bf", margin="0.10,0.06"];
+  edge [fontname="Noto Sans CJK SC", fontsize=8, color="#5b6f8c"];
+
+  // ---------- 五个阶段 ----------
+  subgraph cluster_1 {
+    label="① IF 取指"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
+    pc   [label="PC", fillcolor="#ffd9a0"];
+    imem [label="imem\n指令存储器"];
+    pc -> imem [label="地址"];
+  }
+
+  r_ir [label="IR, ir_pc", style="rounded,dashed,filled", fillcolor="#fff3cd"];
+
+  subgraph cluster_2 {
+    label="② ID 译码"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
+    dec [label="control\n+ alu_decoder\n+ imm_gen", fillcolor="#dbe8ff"];
+    rf  [label="regfile 32×32", fillcolor="#dbe8ff"];
+    dec -> rf [label="rs1/rs2", style=invis];
+  }
+
+  r_ab [label="A, B", style="rounded,dashed,filled", fillcolor="#fff3cd"];
+
+  subgraph cluster_3 {
+    label="③ EX 执行"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
+    alu [label="alu32\n(组合)", fillcolor="#dbe8ff"];
+    tgt [label="分支/jal 目标\npc+imm / rs1+imm", fillcolor="#dbe8ff"];
+    alu -> tgt [style=invis];
+  }
+
+  r_ex [label="ALUOut, pc_next", style="rounded,dashed,filled", fillcolor="#fff3cd"];
+
+  subgraph cluster_4 {
+    label="④ MEM 访存"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
+    mem [label="dmem / mmio / 帧缓冲\n(dmem_ready 可等待)", fillcolor="#dbe8ff"];
+  }
+
+  r_mem [label="MDR", style="rounded,dashed,filled", fillcolor="#fff3cd"];
+
+  subgraph cluster_5 {
+    label="⑤ WB 写回"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
+    wb [label="写回选择\nwb_pc4 / mem_to_reg", shape=diamond, style="filled",
+        fillcolor="#e6f4ea", color="#8fa3bf"];
+  }
+
+  haltnode [label="ecall/ebreak\n→ S_HALT", fillcolor="#ffd6d6"];
+
+  // ---------- 主链 ----------
+  imem  -> r_ir  [label="instr"];
+  r_ir  -> dec   [label="opcode/funct7\n/imm"];
+  r_ir  -> rf    [label="rs1/rs2"];
+  rf    -> r_ab  [label="读数据"];
+  r_ir  -> r_ab  [label="（ID 拍末锁存）", style=dotted];
+  r_ab  -> alu;
+  dec   -> alu   [label="alu_op / 源选择"];
+  alu   -> r_ex;
+  r_ab  -> mem   [label="store_data", style=dashed];
+  r_ex  -> mem   [label="addr"];
+  mem   -> r_mem [label="load_data"];
+  r_ex  -> wb;
+  r_mem -> wb;
+  wb    -> rf    [label="wdata（WB 拍写回）", color="#c0392b", fontcolor="#c0392b", penwidth=1.4];
+  r_ex  -> pc    [label="pc ← pc_next（WB 拍）", color="#c0392b", fontcolor="#c0392b",
+                  penwidth=1.4, constraint=false];
+  dec   -> haltnode [label="halt", style=dotted, constraint=false];
+}

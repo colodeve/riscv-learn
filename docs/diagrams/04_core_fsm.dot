@@ -1,0 +1,22 @@
+digraph fsm {
+  graph [fontname="Noto Sans CJK SC", fontsize=12, rankdir=TB, nodesep=0.5, ranksep=0.45,
+         bgcolor="white", labelloc="t", label=<<B>多周期控制状态机（CPI = 5）</B>>];
+  node  [fontname="Noto Sans CJK SC", fontsize=11, shape=circle, style="filled",
+         fillcolor="#eaf1fb", color="#8fa3bf", width=1.1, fixedsize=false];
+  edge  [fontname="Noto Sans CJK SC", fontsize=9, color="#5b6f8c"];
+
+  IF   [label="IF", fillcolor="#ffd9a0"];
+  ID   [label="ID"];
+  EX   [label="EX"];
+  MEM  [label="MEM", fillcolor="#dbe8ff"];
+  WB   [label="WB"];
+  HALT [label="HALT", shape=doublecircle, fillcolor="#ffd6d6"];
+
+  IF   -> ID   [label="ir ← imem_rdata\nir_pc ← pc"];
+  ID   -> EX   [label="A ← rs1\nB ← rs2\n(ecall 则置 halt)"];
+  EX   -> MEM  [label="ALUOut ← alu\npc_next ← target"];
+  MEM  -> MEM  [label="!dmem_ready\n(等慢速外设)"];
+  MEM  -> WB   [label="MDR ← dmem_rdata"];
+  WB   -> IF   [label="写回寄存器\npc ← pc_next"];
+  WB   -> HALT [label="halt", color="#c0392b", fontcolor="#c0392b"];
+}

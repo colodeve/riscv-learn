@@ -1,0 +1,42 @@
+digraph soc {
+  graph [fontname="Noto Sans CJK SC", fontsize=12, rankdir=LR, nodesep=0.35, ranksep=0.7,
+         bgcolor="white", labelloc="t", label=<<B>SoC 结构与地址空间</B>>];
+  node  [fontname="Noto Sans CJK SC", fontsize=11, shape=box, style="rounded,filled",
+         fillcolor="#eaf1fb", color="#8fa3bf"];
+  edge  [fontname="Noto Sans CJK SC", fontsize=9, color="#5b6f8c"];
+
+  cpu   [label="rv32i_core\n(多周期 5 态)", fillcolor="#ffd9a0"];
+  imem  [label="imem\n0x0000_0000\n(取指口)"];
+  dec   [label="地址译码\naddr[31:28]", shape=diamond, fillcolor="#e6f4ea", style="filled"];
+  dmem  [label="dmem\n0x0000_0000\n数据 4KB"];
+  mmio  [label="mmio\n0x2000_0000"];
+  vga   [label="vga 帧缓冲\n0x3000_0000"];
+
+  sw    [label="SW\n+0x00 读"];
+  btn   [label="BTN\n+0x04 读"];
+  uart  [label="UART\n+0x08 写 / 读状态\n+0x0c 读";
+         fillcolor="#dbe8ff"];
+  led   [label="LED\n+0x10 写"];
+  seg   [label="SEG×8\n+0x14 / +0x18 写"];
+  ps2   [label="PS/2\n+0x1c 读"];
+  vmode [label="VGA 模式\n+0x20 写"];
+  fc    [label="帧计数\n+0x24 读"];
+
+  nv    [label="nvboard 虚拟开发板\n(LED/数码管/开关/按钮\n/UART 终端/PS2 键盘/VGA)",
+         shape=box, style="rounded,filled", fillcolor="#fde8d7"];
+
+  cpu -> imem  [label="imem_addr"];
+  cpu -> dec   [label="dmem_addr\n+dmem_we/re"];
+  dec -> dmem  [label="0x0xxx_xxxx"];
+  dec -> mmio  [label="0x2xxx_xxxx"];
+  dec -> vga   [label="0x3xxx_xxxx"];
+
+  mmio -> sw; mmio -> btn; mmio -> led; mmio -> seg; mmio -> ps2; mmio -> vmode; mmio -> fc;
+  mmio -> uart [style=bold];
+
+  uart -> nv; led -> nv; seg -> nv; sw -> nv [dir=back]; btn -> nv [dir=back];
+  ps2 -> nv [dir=back]; vga -> nv;
+
+  { rank=same; sw; btn; led; seg; ps2; vmode; fc; }
+  { rank=same; uart; vga; }
+}

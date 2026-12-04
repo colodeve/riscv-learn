@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verilog: From Gates to a Tiny CPU</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17243b;
+      --muted: #53647b;
+      --paper: #f5f8fc;
+      --card: #fff;
+      --line: #dce5f0;
+      --blue: #2865c7;
+      --teal: #087e8b;
+      --orange: #b75a14;
+      --code: #101b2c;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    header {
+      padding: 3.5rem max(1.25rem, calc((100% - 1040px) / 2));
+      background: linear-gradient(125deg, #102641, #174b70 65%, #087e8b);
+      color: white;
+    }
+
+    header h1 {
+      max-width: 760px;
+      margin: 0 0 .6rem;
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      line-height: 1.12;
+    }
+
+    header p { max-width: 700px; margin: 0; color: #e0edf7; font-size: 1.12rem; }
+    main { width: min(100% - 2rem, 1040px); margin: 2rem auto 5rem; }
+    section, .callout { margin: 1.25rem 0; padding: clamp(1.15rem, 3vw, 2rem); background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 5px 20px #1e3c5a0a; }
+    h2 { margin: 0 0 .65rem; font-size: 1.65rem; line-height: 1.3; }
+    h3 { margin: 1.5rem 0 .4rem; font-size: 1.13rem; }
+    p { margin: .55rem 0; }
+    .lead { color: var(--muted); font-size: 1.08rem; }
+    .tag { display: inline-block; margin-bottom: .65rem; padding: .12rem .6rem; border-radius: 99px; background: #eaf2ff; color: #214f91; font-size: .83rem; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
+    .mini-card { padding: 1rem; border: 1px solid var(--line); border-radius: 12px; }
+    .mini-card h3 { margin-top: 0; }
+    .diagram { overflow-x: auto; margin: 1rem 0; padding: .75rem; border: 1px solid var(--line); border-radius: 12px; background: #fbfdff; }
+    .diagram table { width: 100%; border-collapse: collapse; text-align: left; }
+    .diagram th, .diagram td { padding: .55rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .diagram th { color: #214f91; white-space: nowrap; }
+    .diagram tr:last-child td { border-bottom: 0; }
+    svg { display: block; width: 100%; min-width: 540px; height: auto; }
+    svg text { font-family: system-ui, sans-serif; fill: var(--ink); }
+    .gate { cursor: pointer; }
+    .gate rect { fill: #edf5ff; stroke: var(--blue); stroke-width: 2; }
+    .gate text { font-size: 18px; font-weight: 700; }
+    .wire { stroke: #718198; stroke-width: 3; fill: none; }
+    .wire.on { stroke: var(--teal); }
+    code { padding: .08rem .3rem; border-radius: 4px; background: #edf2f8; font: .93em ui-monospace, SFMono-Regular, Consolas, monospace; }
+    pre { overflow-x: auto; margin: .8rem 0; padding: 1rem 1.2rem; border-radius: 10px; background: var(--code); color: #e8f0fa; font: .91rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    pre code { padding: 0; background: transparent; color: inherit; }
+    .note { padding: .85rem 1rem; border-left: 4px solid var(--teal); border-radius: 6px; background: #effafb; }
+    .warn { border-color: var(--orange); background: #fff7ed; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+    button { padding: .45rem .8rem; border: 1px solid #aebdd0; border-radius: 8px; background: white; color: var(--ink); font: inherit; cursor: pointer; }
+    button:hover { border-color: var(--blue); background: #f0f6ff; }
+    button[aria-pressed="true"] { border-color: var(--blue); background: #eaf2ff; color: #214f91; font-weight: 700; }
+    .output { font-weight: 800; color: var(--teal); }
+    ol { padding-left: 1.35rem; }
+    li { padding: .15rem 0; }
+    footer { padding: 0 1rem 2rem; color: var(--muted); text-align: center; }
+    @media (max-width: 600px) {
+      header { padding-top: 2.5rem; padding-bottom: 2.5rem; }
+      section, .callout { border-radius: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Verilog: build a datapath, then a CPU</h1>
+    <p>Lesson 2 is a real 8-bit ALU: fixed-width arithmetic, signed overflow, opcode decoding, and status flags. The goal is to reason about the hardware and verify its edge cases—not just memorize syntax.</p>
+  </header>
+
+  <main>
+    <section lang="zh-CN">
+      <span class="tag">RV32I · OP-IMM</span>
+      <h2>把 I 型立即数运算译码并接入 32 位 ALU</h2>
+      <p class="lead"><a href="./riscv32_op.v">riscv32_op.v</a> 中的 <code>decode</code> 识别 OP-IMM 的九种运算；<a href="./rv32i_op_imm.v">rv32i_op_imm.v</a> 把译码器、寄存器读出的 rs1 数据和 <a href="./32bit_alu.v">32bit_alu.v</a> 接起来。</p>
+      <div class="diagram">
+        <svg viewBox="0 0 920 300" role="img" aria-labelledby="opimm-title opimm-desc">
+          <title id="opimm-title">RV32I OP-IMM decoder and ALU connection</title>
+          <desc id="opimm-desc">The instruction feeds a decoder, which outputs ALU opcode and sign-extended immediate. Register file rs1 data and immediate feed the ALU. The ALU result is written to rd by a later CPU register-file stage.</desc>
+          <defs>
+            <marker id="opimm-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L9,3 z" fill="#718198"></path>
+            </marker>
+          </defs>
+          <g fill="#edf5ff" stroke="#2865c7" stroke-width="2">
+            <rect x="25" y="95" width="160" height="75" rx="12"></rect>
+            <rect x="265" y="70" width="190" height="125" rx="12"></rect>
+            <rect x="25" y="220" width="190" height="55" rx="12"></rect>
+            <rect x="540" y="80" width="170" height="130" rx="14"></rect>
+            <rect x="770" y="110" width="130" height="65" rx="12"></rect>
+          </g>
+          <g text-anchor="middle" font-size="17" font-weight="700">
+            <text x="105" y="128">instr[31:0]</text><text x="105" y="151">整条指令</text>
+            <text x="360" y="116">decode</text><text x="360" y="145">op / imm / rs1 / rd</text><text x="360" y="174">valid + 指令类型</text>
+            <text x="120" y="244">寄存器堆读出的</text><text x="120" y="265">rs1_data</text>
+            <text x="625" y="130">alu32</text><text x="625" y="160">32 位运算</text><text x="625" y="187">add / shift / compare ...</text>
+            <text x="835" y="138">result</text><text x="835" y="160">写回 rd</text>
+          </g>
+          <g class="wire" marker-end="url(#opimm-arrow)">
+            <path d="M185 132 H265"></path>
+            <path d="M455 115 H500 V112 H540"></path>
+            <path d="M455 165 H500 V185 H540"></path>
+            <path d="M215 247 H480 V175 H540"></path>
+            <path d="M710 145 H770"></path>
+          </g>
+          <text x="480" y="103" font-size="14">alu_op</text>
+          <text x="473" y="203" font-size="14">imm (ALU 的 b)</text>
+          <text x="331" y="240" font-size="14" fill="#53647b">当前模块组合计算；CPU 后续再在时钟沿写寄存器堆</text>
+        </svg>
+      </div>
+      <p>覆盖的指令是 <code>ADDI、SLTI、SLTIU、XORI、ORI、ANDI、SLLI、SRLI、SRAI</code>。其他 opcode 和非法移位编码会令 <code>valid=0</code>；Load 和 JALR 虽也使用 I 型立即数字段，但不属于这里实现的 OP-IMM。</p>
+      <p>为了接入 SRAI 和 SLTIU，<a href="./32bit_alu.v">32bit_alu.v</a> 的 <code>op</code> 从 3 位扩展成 4 位：原有七种运算编码前面补 0，新加 <code>1000=SRA</code>、<code>1001=SLTU</code>。这个仓库中原来没有其他实例化，因此可直接这样适配；若你另外写了连到旧 ALU 的模块，也要把操作码端口改成 4 位。</p>
+      <pre><code>iverilog -g2005 -Wall -o /tmp/rv32i_op_imm_sim \
+  riscv32_op.v 32bit_alu.v rv32i_op_imm.v rv32i_op_imm_tb.v
+vvp /tmp/rv32i_op_imm_sim</code></pre>
+      <p>测试平台在 <a href="./rv32i_op_imm_tb.v">rv32i_op_imm_tb.v</a>，覆盖九种运算和非法指令/移位编码。这个模块还没有寄存器堆，也不会在时钟沿把结果写入 rd；那是下一步整合 CPU 状态时要加的部分。</p>
+    </section>
+
+    <section lang="zh-CN">
+      <span class="tag">labs/first.v · 时序电路图解</span>
+      <h2>这是一个带异步高电平复位的 D 触发器</h2>
+      <p class="lead">它在时钟上升沿把输入 <code>d</code> 保存到输出 <code>q</code>；只要 <code>rst</code> 变成 1，就不等时钟，立刻把 <code>q</code> 清零。</p>
+      <pre><code>always @(posedge clk or posedge rst) begin
+    if (rst) q &lt;= 1'b0;
+    else     q &lt;= d;
+end</code></pre>
+
+      <h3>电路图：带异步清零的 D 触发器</h3>
+      <div class="diagram">
+        <svg viewBox="0 0 760 270" role="img" aria-labelledby="first-circuit-title first-circuit-desc">
+          <title id="first-circuit-title">带异步高电平复位的 D 触发器</title>
+          <desc id="first-circuit-desc">D 输入接到触发器 D 端，clk 接时钟端，rst 接异步清零端。Q 是存储输出。</desc>
+          <defs>
+            <marker id="first-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L9,3 z" fill="#718198"></path>
+            </marker>
+          </defs>
+          <rect x="270" y="58" width="230" height="145" rx="14" fill="#edf5ff" stroke="#2865c7" stroke-width="2"></rect>
+          <text x="385" y="118" text-anchor="middle" font-size="21" font-weight="700">D 触发器</text>
+          <text x="385" y="148" text-anchor="middle" font-size="15">保存 1 bit 状态</text>
+          <path class="wire on" marker-end="url(#first-arrow)" d="M75 125 H270"></path>
+          <text x="35" y="130" font-size="18">d</text>
+          <text x="278" y="115" font-size="15">D</text>
+          <path class="wire on" marker-end="url(#first-arrow)" d="M500 125 H690"></path>
+          <text x="710" y="130" font-size="18">q</text>
+          <text x="480" y="115" font-size="15">Q</text>
+          <path class="wire" marker-end="url(#first-arrow)" d="M385 255 V203"></path>
+          <path d="M385 203 l-9 14 h18 z" fill="#718198"></path>
+          <text x="350" y="254" font-size="17">clk</text>
+          <path class="wire" marker-end="url(#first-arrow)" d="M570 30 V80 H500"></path>
+          <text x="580" y="37" font-size="17">rst (高电平清零)</text>
+          <text x="518" y="75" font-size="14">异步 clear</text>
+        </svg>
+      </div>
+      <ul>
+        <li><code>posedge clk</code>：只在 clk 从 0 跳到 1 时采样 d；其他时候 q 保持。</li>
+        <li><code>posedge rst</code>：rst 从 0 跳到 1 时立即触发过程，不需要等待 clk。</li>
+        <li><code>if (rst)</code>：复位优先，q 被置 0；否则在时钟上升沿执行 <code>q &lt;= d</code>。</li>
+        <li><code>&lt;=</code> 是非阻塞赋值，适合描述时钟触发的状态更新。</li>
+      </ul>
+
+      <h3>时序波形：关注“谁触发 q 改变”</h3>
+      <p>下面的例子里，t=10ns 时 d=1，q 在时钟上升沿变成 1；t=14ns 时 rst 拉高，q 不等时钟就立刻清零。</p>
+      <div class="diagram">
+        <svg viewBox="0 0 900 330" role="img" aria-labelledby="first-wave-title first-wave-desc">
+          <title id="first-wave-title">first.v 的时序波形</title>
+          <desc id="first-wave-desc">0 到 22 纳秒的 clk、rst、d、q 数字波形。q 在复位后为零，在时钟上升沿采样 d，并在异步复位上升沿立即清零。</desc>
+          <g stroke="#e1e8f0" stroke-width="1">
+            <path d="M150 35 V294 M214 35 V294 M278 35 V294 M342 35 V294 M406 35 V294 M470 35 V294 M534 35 V294 M598 35 V294 M662 35 V294 M726 35 V294 M790 35 V294 M854 35 V294"></path>
+          </g>
+          <g font-size="15" font-weight="700">
+            <text x="25" y="78">clk</text>
+            <text x="25" y="143">rst</text>
+            <text x="25" y="208">d</text>
+            <text x="25" y="273">q</text>
+          </g>
+          <g class="wire on">
+            <path d="M150 90 H278 V70 H342 V90 H470 V70 H534 V90 H790 V70 H854"></path>
+            <path d="M150 155 H214 V135 H374 V155 H598 V135 H662 V155 H854"></path>
+            <path d="M150 220 H406 V200 H566 V220 H694 V200 H854"></path>
+            <path d="M214 285 H470 V265 H598 V285 H790 V265 H854"></path>
+          </g>
+          <path d="M150 265 l12 -12 12 24 12 -24 12 24 12 -24 16 20" fill="none" stroke="#b75a14" stroke-width="2" stroke-dasharray="5 4"></path>
+          <text x="176" y="253" font-size="13" fill="#b75a14">X（初始未知）</text>
+          <g font-size="12" text-anchor="middle" fill="#53647b">
+            <text x="150" y="315">0</text><text x="214" y="315">2</text>
+            <text x="278" y="315">4</text><text x="342" y="315">6</text>
+            <text x="406" y="315">8</text><text x="470" y="315">10</text>
+            <text x="534" y="315">12</text><text x="598" y="315">14</text>
+            <text x="662" y="315">16</text><text x="726" y="315">18</text>
+            <text x="790" y="315">20</text><text x="854" y="315">22 ns</text>
+          </g>
+          <text x="604" y="249" font-size="12" fill="#b75a14">rst 上升，q 异步清零</text>
+        </svg>
+      </div>
+      <p>波形读法：高电平画在上方，低电平画在下方；<code>X</code> 表示仿真还不知道初始值。这个测试在 t=2ns 拉高 rst 后 q 才确定为 0。之后 q 只在 clk 上升沿采样 d，或者在 rst 上升沿被清零。</p>
+
+      <h3>仿真这个例子</h3>
+      <p>文件里的复位常量原来写成了 <code>1`b0</code>（反引号），不是合法的 Verilog 数字写法；我已修正为 <code>1'b0</code>（单引号）。测试平台会检查异步复位和时钟采样，并生成 GTKWave 可打开的 VCD 波形：</p>
+      <pre><code>iverilog -g2005 -Wall -o /tmp/first_sim labs/first.v labs/first_tb.v
+vvp /tmp/first_sim
+gtkwave first.vcd</code></pre>
+      <p class="note">重点：这是一个 1 位状态元件，不是组合逻辑。它的用途是“记住”最近一次时钟上升沿采到的 d；异步复位可在时钟之外快速把状态初始化为 0。</p>
+    </section>
+
+    <section lang="zh-CN">
+      <span class="tag">语法拆解 · localparam 和 reg</span>
+      <h2><code>localparam</code> 是可读的常量名字，不是硬件</h2>
+      <p class="lead"><code>localparam OP_ADD = 3'b000;</code> 的意思是：在这个模块里定义一个不能在模块外重新配置的常量，名字叫 <code>OP_ADD</code>，它代表 3 位的 <code>000</code>。</p>
+      <pre><code>localparam OP_ADD = 3'b000;
+
+case (op)
+    OP_ADD: result = a + b;
+    3'b001: result = a - b;
+endcase</code></pre>
+      <p><code>OP_ADD</code> 这个名字是程序员自己取的，按标识符规则起名即可；它不是 Verilog 的关键字。<code>localparam</code> 和名字都可以省，直接写 <code>3'b000</code> 也能综合出一样的硬件：</p>
+      <pre><code>case (op)
+    3'b000: result = a + b;
+    3'b001: result = a - b;
+endcase</code></pre>
+      <p>所以它在语法上不是必需的，但像 <code>OP_ADD</code> 这样的名字会让解码表更好读，也能减少记错编码的机会。它只是编译时的符号替换，不会占芯片面积、不会生成一个存储单元。这里用 <code>localparam</code> 表示编码属于 ALU 内部；若设计者希望实例化模块时可以配置一个值，才考虑 <code>parameter</code>。</p>
+      <div class="note"><strong>读法：</strong><code>3'b000</code> = “3 位、二进制、数值 000”。类似地，<code>8'b0</code> = “8 位、二进制、数值 0”，值实际写成 <code>00000000</code>。它是一个 8 位零常量，并不是“把大数据兼容成小数据”。位宽不匹配时 Verilog 会按表达式规则扩展或截断，不能把它当作随意、安全的类型转换。</div>
+
+      <h2 style="margin-top: 2rem"><code>reg</code> 是 Verilog 变量类型；名字不等于芯片里的寄存器</h2>
+      <p>在 Verilog-2001 里，过程块 <code>always</code> 中左值必须声明为 <code>reg</code>。真正综合成什么硬件，要看它在什么条件下、如何赋值。下面同一个 <code>reg q</code>，一种是组合逻辑的临时结果，另一种才是时钟触发的存储。</p>
+      <div class="diagram">
+        <svg viewBox="0 0 920 420" role="img" aria-labelledby="reg-title reg-desc">
+          <title id="reg-title">Verilog reg type can infer combinational logic or a flip-flop</title>
+          <desc id="reg-desc">The upper complete always-at-star assignment describes combinational selection with no storage. The lower positive-edge always block describes a real D flip-flop that stores a value.</desc>
+          <text x="20" y="34" font-size="21" font-weight="700">A. 完整赋值、无时钟：reg q 只是组合逻辑的输出变量</text>
+          <rect x="25" y="55" width="170" height="70" rx="10" fill="#edf5ff" stroke="#2865c7" stroke-width="2"></rect>
+          <text x="110" y="84" text-anchor="middle" font-size="16" font-weight="700">always @*</text>
+          <text x="110" y="108" text-anchor="middle" font-size="14">每个分支都给 q 赋值</text>
+          <path class="wire on" d="M195 90 H330"></path>
+          <rect x="330" y="55" width="180" height="70" rx="10" fill="#effafb" stroke="#087e8b" stroke-width="2"></rect>
+          <text x="420" y="84" text-anchor="middle" font-size="16" font-weight="700">组合逻辑 / 多路器</text>
+          <text x="420" y="108" text-anchor="middle" font-size="14">输入变，输出跟着变</text>
+          <path class="wire on" d="M510 90 H680"></path>
+          <text x="695" y="96" font-size="17">q（没有存储）</text>
+          <text x="30" y="158" font-size="14">always @* begin</text>
+          <text x="50" y="181" font-size="14">if (sel) q = a;</text>
+          <text x="50" y="204" font-size="14">else     q = b;</text>
+          <text x="30" y="227" font-size="14">end</text>
+          <path d="M25 242 H890" stroke="#dce5f0" stroke-width="2"></path>
+
+          <text x="20" y="280" font-size="21" font-weight="700">B. 有时钟上升沿：reg q 推断为真实 D 触发器</text>
+          <text x="30" y="322" font-size="14">always @(posedge clk)</text>
+          <text x="50" y="345" font-size="14">q &lt;= d;</text>
+          <rect x="340" y="302" width="200" height="82" rx="12" fill="#edf5ff" stroke="#2865c7" stroke-width="2"></rect>
+          <text x="440" y="336" text-anchor="middle" font-size="18" font-weight="700">D 触发器</text>
+          <text x="440" y="363" text-anchor="middle" font-size="14">在 clk 上升沿存住 d</text>
+          <path class="wire on" d="M240 343 H340"></path>
+          <text x="205" y="336" font-size="15">d</text>
+          <path class="wire" d="M540 343 H700"></path>
+          <text x="715" y="349" font-size="16">q（保存的状态）</text>
+          <path class="wire" d="M300 405 H340"></path>
+          <path d="M340 405 l14 -8 v16 z" fill="#718198"></path>
+          <text x="250" y="412" font-size="14">clk</text>
+        </svg>
+      </div>
+      <div class="grid">
+        <div class="mini-card">
+          <h3>ALU 里的 <code>output reg</code></h3>
+          <pre><code>output reg [7:0] result;
+
+always @* begin
+    result = a + b;
+end</code></pre>
+          <p>这是模块输出端口的数据类型声明，加上组合逻辑赋值。由于没有时钟且完整赋值，它不会因为写了 <code>reg</code> 就变成 8 个触发器。</p>
+        </div>
+        <div class="mini-card">
+          <h3>真的保存数据</h3>
+          <pre><code>output reg [7:0] q;
+
+always @(posedge clk) begin
+    q &lt;= d;
+end</code></pre>
+          <p>这里在时钟上升沿才更新，综合会推断 8 个触发器。它们保存状态，直到下一个有效时钟边沿。</p>
+        </div>
+      </div>
+      <p>因此，ALU 中的 <code>result</code>、<code>zero</code>、<code>carry</code> 等虽然声明为 <code>reg</code>，但它们在 <code>always @*</code> 里每条路径都被赋值，是组合逻辑结果。若在某个分支漏掉赋值，硬件需要“记住旧值”，就可能推断出锁存器（latch）。这也是组合逻辑默认值要先写在 <code>always @*</code> 开头的原因。</p>
+    </section>
+
+    <section>
+      <span class="tag">Lesson 02 · ALU datapath</span>
+      <h2>Build an 8-bit ALU with arithmetic flags</h2>
+      <p class="lead">An ALU is combinational datapath logic selected by an opcode. This implementation supports add, subtract, bitwise operations, logical shifts, and signed less-than. It is the block the CPU’s control unit will drive.</p>
+      <div class="diagram">
+        <svg viewBox="0 0 880 260" role="img" aria-labelledby="alu-title alu-desc">
+          <title id="alu-title">8-bit ALU datapath</title>
+          <desc id="alu-desc">Operands A and B and an operation code feed combinational ALU logic. The result and zero, negative, carry, and overflow flags are outputs.</desc>
+          <defs>
+            <marker id="alu-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L9,3 z" fill="#718198"></path>
+            </marker>
+          </defs>
+          <g fill="#edf5ff" stroke="#2865c7" stroke-width="2">
+            <rect x="30" y="35" width="145" height="55" rx="10"></rect>
+            <rect x="30" y="115" width="145" height="55" rx="10"></rect>
+            <rect x="30" y="195" width="145" height="45" rx="10"></rect>
+            <rect x="300" y="45" width="245" height="145" rx="16"></rect>
+            <rect x="680" y="35" width="165" height="55" rx="10"></rect>
+            <rect x="680" y="115" width="165" height="95" rx="10"></rect>
+          </g>
+          <g text-anchor="middle" font-size="17" font-weight="700">
+            <text x="102" y="69">A[7:0]</text>
+            <text x="102" y="149">B[7:0]</text>
+            <text x="102" y="224">op[2:0]</text>
+            <text x="422" y="88">ALU operation</text>
+            <text x="422" y="118">case(op): add / sub / logic / shift / SLT</text>
+            <text x="422" y="154">8-bit result + arithmetic carry/overflow</text>
+            <text x="762" y="69">result[7:0]</text>
+            <text x="762" y="148">zero, negative</text>
+            <text x="762" y="177">carry, overflow</text>
+          </g>
+          <g class="wire" marker-end="url(#alu-arrow)">
+            <path d="M175 62 H300"></path>
+            <path d="M175 142 H300"></path>
+            <path d="M175 217 H240 V175 H300"></path>
+            <path d="M545 87 H680"></path>
+            <path d="M545 157 H680"></path>
+          </g>
+        </svg>
+      </div>
+
+      <h3>Interface and opcode map</h3>
+      <div class="diagram">
+        <table>
+          <thead><tr><th>op</th><th>Operation</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>000</code></td><td>ADD</td><td><code>result = a + b</code></td></tr>
+            <tr><td><code>001</code></td><td>SUB</td><td><code>result = a - b</code>; carry means no unsigned borrow</td></tr>
+            <tr><td><code>010</code>, <code>011</code>, <code>100</code></td><td>AND, OR, XOR</td><td>Bitwise operation, independently on each of 8 bits</td></tr>
+            <tr><td><code>101</code>, <code>110</code></td><td>SLL, SRL</td><td>Logical shifts left/right; shift amount is <code>b[2:0]</code></td></tr>
+            <tr><td><code>111</code></td><td>SLT</td><td>Signed less-than: result is 1 when <code>$signed(a) &lt; $signed(b)</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The flags are defined for every operation: <code>zero</code> is true when the result is 0, and <code>negative</code> copies result bit 7. <code>carry</code> and <code>overflow</code> are meaningful for ADD/SUB and are 0 for other operations. For subtraction, carry is set when <code>a &gt;= b</code> as unsigned numbers (no borrow).</p>
+
+      <h3>The important combinational pattern</h3>
+      <pre><code>always @* begin
+    result = 8'b0;
+    carry = 1'b0;
+    overflow = 1'b0;
+    arithmetic = 9'b0;
+
+    case (op)
+        OP_ADD: begin
+            arithmetic = {1'b0, a} + {1'b0, b};
+            result = arithmetic[7:0];
+            carry = arithmetic[8];
+            overflow = (~(a[7] ^ b[7])) &amp; (a[7] ^ result[7]);
+        end
+        OP_SUB: begin
+            arithmetic = {1'b0, a} - {1'b0, b};
+            result = arithmetic[7:0];
+            carry = ~arithmetic[8];
+            overflow = (a[7] ^ b[7]) &amp; (a[7] ^ result[7]);
+        end
+        // Other opcodes ...
+    endcase
+
+    zero = (result == 8'b0);
+    negative = result[7];
+end</code></pre>
+      <div class="grid">
+        <div class="mini-card">
+          <h3>Why <code>always @*</code>?</h3>
+          <p>It makes a combinational process that re-evaluates when any signal read inside changes. No clock and no remembered state.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Why initialize outputs?</h3>
+          <p>Each output gets a value on every path. An omitted assignment in a combinational block can infer a latch—a storage element you did not intend.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Why 9-bit arithmetic?</h3>
+          <p>Two 8-bit unsigned inputs can produce a 9-bit sum. Keeping that extra bit exposes carry instead of silently truncating it.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Carry is not overflow</h3>
+          <p>Carry describes unsigned arithmetic. Overflow describes signed two’s-complement range. For example, <code>8'h7f + 1</code> gives result <code>8'h80</code>, carry 0, overflow 1.</p>
+        </div>
+      </div>
+      <p>In Verilog-2001, outputs assigned in a procedural <code>always</code> block are declared <code>reg</code>. Here <code>reg</code> is a language data type; the absence of a clock and the complete assignments describe combinational logic, not a bank of flip-flops. The full module is in <code>labs/02_alu.v</code>.</p>
+
+      <h3>Verify the behavior</h3>
+      <pre><code>iverilog -g2005 -Wall -o /tmp/alu_sim labs/02_alu.v labs/02_alu_tb.v
+vvp /tmp/alu_sim
+
+verilator --lint-only --Wall --Wno-DECLFILENAME --language 1364-2005 labs/02_alu.v</code></pre>
+      <p>The testbench exhaustively checks all <code>256 × 256</code> operand pairs for both ADD and SUB, including carry and signed overflow; it also checks arithmetic boundary cases and directed cases for the other operations. Expected output:</p>
+      <pre><code>PASS: 131072 exhaustive ADD/SUB cases and 11 directed ALU cases</code></pre>
+
+      <h3>Exercises: change the design, not just the syntax</h3>
+      <ol>
+        <li><strong>Add arithmetic right shift (SRA).</strong> Choose an unused opcode, use a signed left operand (for example, <code>$signed(a) &gt;&gt;&gt; b[2:0]</code>), and test <code>8'h80</code> shifted right by 1 gives <code>8'hc0</code>. Pay attention to signed expression sizing.</li>
+        <li><strong>Add an unsigned less-than operation (ULT).</strong> Keep it distinct from SLT; test <code>8'hff</code> vs <code>8'h01</code> to expose the difference.</li>
+        <li><strong>Connect an accumulator register.</strong> Use <code>always @(posedge clk)</code> and nonblocking assignment to load the ALU result. Add reset and a write-enable input, then test that the register holds when disabled.</li>
+      </ol>
+      <p class="note"><strong>Next CPU step:</strong> connect this ALU to an accumulator and a program counter. A small controller will select the opcode and decide when the result is written back.</p>
+    </section>
+
+    <section>
+      <span class="tag">The big idea</span>
+      <h2>C code gives instructions. Verilog describes a circuit.</h2>
+      <div class="grid">
+        <div class="mini-card">
+          <h3>In C</h3>
+          <p>Statements run one after another. A variable is a place in memory used by a program.</p>
+          <pre><code>y = a &amp; b;
+z = y | c;</code></pre>
+        </div>
+        <div class="mini-card">
+          <h3>In Verilog</h3>
+          <p>Connections exist at the same time. A change at an input propagates through the circuit.</p>
+          <pre><code>assign y = a &amp; b;
+assign z = y | c;</code></pre>
+        </div>
+      </div>
+      <div class="note"><strong>Think wires and boxes:</strong> “What hardware should exist?” is usually a better question than “What line runs next?”</div>
+    </section>
+
+    <section>
+      <span class="tag">Look at a circuit</span>
+      <h2>An AND gate has two inputs and one output</h2>
+      <p class="lead">Click 0 or 1 to change an input. The output is 1 only when both inputs are 1.</p>
+      <div class="diagram">
+        <svg viewBox="0 0 700 190" role="img" aria-labelledby="gate-title gate-desc">
+          <title id="gate-title">Interactive AND gate</title>
+          <desc id="gate-desc">Inputs A and B connect through an AND gate to output Y.</desc>
+          <text x="15" y="58">A = <tspan id="svg-a">0</tspan></text>
+          <text x="15" y="145">B = <tspan id="svg-b">0</tspan></text>
+          <path id="wire-a" class="wire" d="M90 52 H280"></path>
+          <path id="wire-b" class="wire" d="M90 138 H280"></path>
+          <g class="gate">
+            <rect x="280" y="42" width="145" height="106" rx="18"></rect>
+            <text x="352" y="103" text-anchor="middle">AND</text>
+          </g>
+          <path id="wire-y" class="wire" d="M425 95 H580"></path>
+          <text x="590" y="101">Y = <tspan id="svg-y">0</tspan></text>
+        </svg>
+      </div>
+      <div class="controls" aria-label="AND gate inputs">
+        <span>A:</span>
+        <button type="button" class="input-button" data-input="a" data-value="0" aria-pressed="true">0</button>
+        <button type="button" class="input-button" data-input="a" data-value="1" aria-pressed="false">1</button>
+        <span>B:</span>
+        <button type="button" class="input-button" data-input="b" data-value="0" aria-pressed="true">0</button>
+        <button type="button" class="input-button" data-input="b" data-value="1" aria-pressed="false">1</button>
+        <span class="output">Output Y = <span id="output">0</span></span>
+      </div>
+    </section>
+
+    <section>
+      <span class="tag">Grammar 01</span>
+      <h2>Your first module: describe that AND gate</h2>
+      <pre><code>module and_gate (
+    input  wire a,
+    input  wire b,
+    output wire y
+);
+    assign y = a &amp; b;
+endmodule</code></pre>
+      <div class="grid">
+        <div class="mini-card"><h3><code>module ... endmodule</code></h3><p>Defines a hardware block, like a named box. Modules can contain or connect other modules.</p></div>
+        <div class="mini-card"><h3><code>input</code> and <code>output</code></h3><p>These are the pins on the box. <code>wire</code> means a signal connection.</p></div>
+        <div class="mini-card"><h3><code>assign</code></h3><p>Creates a continuous connection. Whenever <code>a</code> or <code>b</code> changes, <code>y</code> reflects <code>a &amp; b</code>.</p></div>
+        <div class="mini-card"><h3><code>&amp;</code></h3><p>Bitwise AND: each output bit is 1 only when both corresponding input bits are 1.</p></div>
+      </div>
+      <div class="note warn"><strong>Verilog vs SystemVerilog:</strong> This first example uses familiar Verilog-2001 syntax. Later you may see SystemVerilog types such as <code>logic</code> and <code>always_comb</code>; we’ll keep the dialect clear as we go.</div>
+    </section>
+
+    <section>
+      <span class="tag">Run your first lab</span>
+      <h2>Simulate it before building anything bigger</h2>
+      <p>The workspace contains the module and a testbench in <code>labs/</code>. A testbench is a simulation-only harness: it tries input values and checks the output.</p>
+      <pre><code>iverilog -g2005 -o /tmp/and_gate_sim labs/01_and_gate.v labs/01_and_gate_tb.v
+vvp /tmp/and_gate_sim</code></pre>
+      <p>You should see four passing cases: <code>00 → 0</code>, <code>01 → 0</code>, <code>10 → 0</code>, and <code>11 → 1</code>.</p>
+      <h3>Your turn</h3>
+      <ol>
+        <li>Open <code>labs/01_and_gate.v</code> and trace how each port reaches the assignment.</li>
+        <li>Change the operator from <code>&amp;</code> to <code>|</code>. Run the testbench again; which cases change?</li>
+        <li>Restore <code>&amp;</code>, then write down the truth table before reading the next section.</li>
+      </ol>
+    </section>
+
+    <section>
+      <span class="tag">Grammar 02</span>
+      <h2>Combinational logic vs memory</h2>
+      <div class="grid">
+        <div class="mini-card">
+          <h3>Combinational: no memory</h3>
+          <p>Output depends on current inputs only. Example: an adder or an ALU.</p>
+          <pre><code>assign sum = a + b;</code></pre>
+        </div>
+        <div class="mini-card">
+          <h3>Sequential: remembers a value</h3>
+          <p>A flip-flop stores one bit. It updates at a clock edge.</p>
+          <pre><code>always @(posedge clk)
+    q &lt;= d;</code></pre>
+        </div>
+      </div>
+      <div class="diagram">
+        <svg viewBox="0 0 760 220" role="img" aria-labelledby="clock-title clock-desc">
+          <title id="clock-title">A register stores data on a clock edge</title>
+          <desc id="clock-desc">Data input D flows into a flip-flop. A clock controls when the stored output Q changes.</desc>
+          <text x="25" y="84">D (data)</text>
+          <path class="wire on" d="M115 78 H280"></path>
+          <rect x="280" y="35" width="185" height="112" rx="15" fill="#edf5ff" stroke="#2865c7" stroke-width="2"></rect>
+          <text x="372" y="82" text-anchor="middle" font-weight="700" font-size="18">D flip-flop</text>
+          <text x="372" y="111" text-anchor="middle">stores 1 bit</text>
+          <path class="wire" d="M465 78 H625"></path>
+          <text x="635" y="84">Q (stored)</text>
+          <path class="wire" d="M115 177 H280"></path>
+          <path d="M280 177 l15 -9 v18 z" fill="#718198"></path>
+          <text x="25" y="184">clk</text>
+          <text x="318" y="195" fill="#53647b" font-size="14">Q changes at the rising edge</text>
+        </svg>
+      </div>
+      <p><code>&lt;=</code> is a nonblocking assignment, normally used for clocked registers. The right-hand side is sampled at the clock edge; the register value updates after that event.</p>
+      <pre><code>module bit_register (
+    input  wire clk,
+    input  wire d,
+    output reg  q
+);
+    always @(posedge clk) begin
+        q &lt;= d;
+    end
+endmodule</code></pre>
+      <p class="note">Why is <code>q</code> declared <code>reg</code>? In classic Verilog, a signal assigned inside an <code>always</code> block must be a variable type such as <code>reg</code>. That does <em>not</em> mean it is automatically a physical software-style register; the clocked logic is what describes the flip-flop.</p>
+    </section>
+
+    <section>
+      <span class="tag">The destination</span>
+      <h2>A small CPU is a set of connected blocks</h2>
+      <p class="lead">We’ll build an 8-bit accumulator CPU: small enough to understand, real enough to fetch and execute simple instructions.</p>
+      <div class="diagram">
+        <svg viewBox="0 0 900 390" role="img" aria-labelledby="cpu-title cpu-desc">
+          <title id="cpu-title">Block diagram of a tiny CPU</title>
+          <desc id="cpu-desc">The program counter addresses instruction memory. Control decodes instructions. The ALU operates on the accumulator and data, then writes a result back.</desc>
+          <defs>
+            <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L9,3 z" fill="#718198"></path>
+            </marker>
+          </defs>
+          <g fill="#edf5ff" stroke="#2865c7" stroke-width="2">
+            <rect x="35" y="55" width="140" height="75" rx="12"></rect>
+            <rect x="255" y="55" width="180" height="75" rx="12"></rect>
+            <rect x="520" y="55" width="160" height="75" rx="12"></rect>
+            <rect x="520" y="245" width="160" height="75" rx="12"></rect>
+            <rect x="255" y="245" width="180" height="75" rx="12"></rect>
+          </g>
+          <g text-anchor="middle" font-size="18" font-weight="700">
+            <text x="105" y="88">Program</text><text x="105" y="112">Counter (PC)</text>
+            <text x="345" y="88">Instruction</text><text x="345" y="112">Memory</text>
+            <text x="600" y="88">Control</text><text x="600" y="112">Unit</text>
+            <text x="600" y="277">ALU</text><text x="600" y="301">(+ − AND ...)</text>
+            <text x="345" y="277">Accumulator</text><text x="345" y="301">Register</text>
+          </g>
+          <g class="wire" marker-end="url(#arrow)">
+            <path d="M175 92 H255"></path>
+            <path d="M435 92 H520"></path>
+            <path d="M600 130 V245"></path>
+            <path d="M520 283 H435"></path>
+            <path d="M345 245 V130"></path>
+            <path d="M435 283 H520"></path>
+          </g>
+          <text x="194" y="78" font-size="14">address</text>
+          <text x="446" y="78" font-size="14">instruction</text>
+          <text x="451" y="267" font-size="14">result</text>
+          <text x="45" y="190" font-size="15" fill="#53647b">Clock ticks make state (PC/registers) advance.</text>
+          <text x="45" y="218" font-size="15" fill="#53647b">Combinational logic calculates between clock ticks.</text>
+        </svg>
+      </div>
+      <h3>Build it in small, testable steps</h3>
+      <ol>
+        <li><strong>Logic and numbers:</strong> bitwise operations, binary, and fixed-width values.</li>
+        <li><strong>State:</strong> a register, reset, and a program counter that increments.</li>
+        <li><strong>Datapath:</strong> an 8-bit accumulator and an ALU (add, subtract, AND).</li>
+        <li><strong>Instructions:</strong> instruction memory and a tiny instruction format.</li>
+        <li><strong>Control:</strong> decode instructions and choose what the ALU/registers do.</li>
+        <li><strong>CPU test:</strong> run a short program in a testbench and check the final result.</li>
+      </ol>
+      <p class="note">We’ll write and simulate each block before connecting it. That is the key habit: draw it, describe it, test it, then integrate it.</p>
+    </section>
+
+    <section>
+      <span class="tag">Quick reference</span>
+      <h2>Four rules to keep nearby</h2>
+      <ol>
+        <li><code>assign x = expression;</code> describes continuously connected combinational logic.</li>
+        <li><code>always @(posedge clk)</code> describes work triggered by a rising clock edge.</li>
+        <li>Use <code>&lt;=</code> in clocked blocks; use <code>=</code> for local calculations in combinational blocks.</li>
+        <li><code>[7:0]</code> means 8 bits. <code>8'd5</code> is the 8-bit decimal value 5; <code>8'b00000101</code> is the same value in binary.</li>
+      </ol>
+      <p>This page began with the first AND-gate lab. The ALU lesson above applies the same modeling approach to a multi-operation datapath and is the next building block for the CPU.</p>
+    </section>
+  </main>
+  <footer>Start with the wires. Add memory. Then connect the pieces into a CPU.</footer>
+
+  <script>
+    const values = { a: 0, b: 0 };
+    const output = document.querySelector("#output");
+
+    function updateGate() {
+      const y = values.a & values.b;
+      document.querySelector("#svg-a").textContent = values.a;
+      document.querySelector("#svg-b").textContent = values.b;
+      document.querySelector("#svg-y").textContent = y;
+      output.textContent = y;
+      document.querySelector("#wire-a").classList.toggle("on", Boolean(values.a));
+      document.querySelector("#wire-b").classList.toggle("on", Boolean(values.b));
+      document.querySelector("#wire-y").classList.toggle("on", Boolean(y));
+    }
+
+    document.querySelectorAll(".input-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        const { input, value } = button.dataset;
+        values[input] = Number(value);
+        document.querySelectorAll(`.input-button[data-input="${input}"]`).forEach((choice) => {
+          choice.setAttribute("aria-pressed", String(choice === button));
+        });
+        updateGate();
+      });
+    });
+  </script>
+</body>
+</html>
