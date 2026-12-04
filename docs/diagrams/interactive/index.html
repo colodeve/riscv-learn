@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>交互式结构图</title>
+<style>
+ body{font-family:"Noto Sans CJK SC",system-ui,sans-serif;margin:32px;line-height:1.9;color:#1c2430}
+ h1{font-size:18px} a{color:#1f6feb;text-decoration:none} a:hover{text-decoration:underline}
+ .p{color:#8b97a7;font-size:12px;font-family:monospace}
+ ul{padding-left:20px}
+ code{background:#eef2f8;padding:1px 5px;border-radius:4px}
+</style></head><body>
+<h1>交互式结构图</h1>
+<p>点击图中的节点或连线可高亮关联项。在 VS Code 里用 <code>Simple Browser</code>
+或 Live Preview 打开；内置 SVG 预览不执行脚本。</p>
+<ul>
+<li><a href="01_module_hierarchy.html">soc_top</a> <span class="p">01_module_hierarchy.html</span></li>
+<li><a href="02_core_datapath.html">RV32I 多周期数据通路（含机器模式 CSR / 陷阱）</a> <span class="p">02_core_datapath.html</span></li>
+<li><a href="03_soc_address_map.html">SoC 结构与地址空间</a> <span class="p">03_soc_address_map.html</span></li>
+<li><a href="04_core_fsm.html">多周期控制状态机（CPI = 5，含 CSR / 陷阱 / mret）</a> <span class="p">04_core_fsm.html</span></li>
+<li><a href="05_pipe_datapath.html">RV32I 五级流水线数据通路（转发 / 冒险 / CSR / 陷阱）</a> <span class="p">05_pipe_datapath.html</span></li>
+</ul>
+<p><code>make interactive</code> 重新生成。</p>
+</body></html>

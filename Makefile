@@ -14,7 +14,7 @@ CORE_SRCS := $(SRC)/32bit_alu.v $(SRC)/control.v $(SRC)/alu_decoder.v \
 SOC_SRCS := $(CORE_SRCS) $(SRC)/rv32i_pipe.v $(SRC)/mmio.v $(SRC)/soc_top.v \
             $(wildcard $(SRC)/periph/*.v)
 
-.PHONY: all core run decodetest memtest regfile regress regress-pipe compare soc soc-pipe asm gui diagrams netlist check clean
+.PHONY: all core run decodetest memtest regfile regress regress-pipe compare soc soc-pipe asm gui diagrams interactive netlist check clean
 
 all: core
 
@@ -99,6 +99,11 @@ diagrams:
 	python3 tools/hier_dot.py build/diagrams/soc_top.json $(DIAG)/01_module_hierarchy.dot
 	for f in $(DIAG)/*.dot; do dot -Tsvg $$f -o $${f%.dot}.svg; done
 	@echo "图已生成到 $(DIAG)/"
+
+## 交互版：点击节点/连线高亮，点空白取消（浏览器 / VS Code Simple Browser 打开）
+interactive:
+	python3 tools/svg_interactive.py $(DIAG)
+	@echo "打开 $(DIAG)/interactive/index.html"
 
 netlist:
 	yosys -q -p "read_verilog -sv src/*.v src/periph/*.v; \
