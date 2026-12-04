@@ -1,7 +1,7 @@
 digraph core {
   graph [rankdir=TB, fontname="Noto Sans CJK SC", fontsize=12, nodesep=0.35, ranksep=0.30,
          bgcolor="white", newrank=true,
-         label=<<B>RV32I 多周期数据通路</B><BR/><FONT POINT-SIZE="10">蓝色＝组合逻辑　黄色虚线＝跨拍锁存的寄存器　红＝WB 拍的回写路径</FONT>>,
+         label=<<B>RV32I 多周期数据通路（含机器模式 CSR / 陷阱）</B><BR/><FONT POINT-SIZE="10">蓝色＝组合逻辑　黄色虚线＝跨拍锁存的寄存器　红＝WB 拍回写 / 陷阱重定向路径</FONT>>,
          labelloc="t"];
   node [fontname="Noto Sans CJK SC", fontsize=10, shape=box, style="rounded,filled",
         fillcolor="#eaf1fb", color="#8fa3bf", margin="0.10,0.06"];
@@ -30,10 +30,15 @@ digraph core {
     label="③ EX 执行"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
     alu [label="alu32\n(组合)", fillcolor="#dbe8ff"];
     tgt [label="分支/jal 目标\npc+imm / rs1+imm", fillcolor="#dbe8ff"];
+    sys [label="sys_dec\nZicsr / ecall / mret\n/ ebreak / wfi", fillcolor="#dbe8ff"];
+    csrn [label="csr 文件\nmstatus/misa/mie/mtvec\nmscratch/mepc/mcause/mtval\nmcycle/minstret", fillcolor="#dbe8ff"];
+    trap [label="异常/中断判定\nillegal/misaligned\n/ecall/ebreak", shape=diamond, style="filled",
+          fillcolor="#ffd6d6", color="#c0392b"];
     alu -> tgt [style=invis];
+    sys -> csrn [label="addr/op/wdata"];
   }
 
-  r_ex [label="ALUOut, pc_next", style="rounded,dashed,filled", fillcolor="#fff3cd"];
+  r_ex [label="ALUOut, pc_next\ncsr_old", style="rounded,dashed,filled", fillcolor="#fff3cd"];
 
   subgraph cluster_4 {
     label="④ MEM 访存"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
@@ -48,7 +53,7 @@ digraph core {
         fillcolor="#e6f4ea", color="#8fa3bf"];
   }
 
-  haltnode [label="ecall/ebreak\n→ S_HALT", fillcolor="#ffd6d6"];
+  haltnode [label="ecall（mtvec==0）\n→ S_HALT", fillcolor="#ffd6d6"];
 
   // ---------- 主链 ----------
   imem  -> r_ir  [label="instr"];
@@ -58,14 +63,23 @@ digraph core {
   r_ir  -> r_ab  [label="（ID 拍末锁存）", style=dotted];
   r_ab  -> alu;
   dec   -> alu   [label="alu_op / 源选择"];
+  r_ir  -> sys   [label="instr（SYSTEM）", style=dotted];
   alu   -> r_ex;
   r_ab  -> mem   [label="store_data", style=dashed];
   r_ex  -> mem   [label="addr"];
   mem   -> r_mem [label="load_data"];
   r_ex  -> wb;
   r_mem -> wb;
+  csrn  -> r_ex  [label="CSR 旧值", style=dashed];
+  csrn  -> wb    [label="CSR 旧值写回 rd", color="#c0392b", fontcolor="#c0392b", penwidth=1.4];
   wb    -> rf    [label="wdata（WB 拍写回）", color="#c0392b", fontcolor="#c0392b", penwidth=1.4];
   r_ex  -> pc    [label="pc ← pc_next（WB 拍）", color="#c0392b", fontcolor="#c0392b",
                   penwidth=1.4, constraint=false];
-  dec   -> haltnode [label="halt", style=dotted, constraint=false];
+  r_ir  -> trap  [label="illegal / ecall\n/ ebreak / 非对齐", style=dotted];
+  trap  -> pc    [label="pc ← mtvec", color="#c0392b", fontcolor="#c0392b",
+                  penwidth=1.4, constraint=false];
+  trap  -> csrn  [label="mcause/mtval\nmepc←PC", style=dashed, color="#c0392b", fontcolor="#c0392b"];
+  csrn  -> pc    [label="mret: pc ← mepc", color="#c0392b", fontcolor="#c0392b",
+                  penwidth=1.4, constraint=false];
+  dec   -> haltnode [label="ecall", style=dotted, constraint=false];
 }

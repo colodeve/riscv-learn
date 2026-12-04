@@ -1,22 +1,27 @@
 digraph fsm {
-  graph [fontname="Noto Sans CJK SC", fontsize=12, rankdir=TB, nodesep=0.5, ranksep=0.45,
-         bgcolor="white", labelloc="t", label=<<B>多周期控制状态机（CPI = 5）</B>>];
+  graph [fontname="Noto Sans CJK SC", fontsize=12, rankdir=TB, nodesep=0.5, ranksep=0.55,
+         bgcolor="white", labelloc="t",
+         label=<<B>多周期控制状态机（CPI = 5，含 CSR / 陷阱 / mret）</B>>];
   node  [fontname="Noto Sans CJK SC", fontsize=11, shape=circle, style="filled",
          fillcolor="#eaf1fb", color="#8fa3bf", width=1.1, fixedsize=false];
   edge  [fontname="Noto Sans CJK SC", fontsize=9, color="#5b6f8c"];
 
   IF   [label="IF", fillcolor="#ffd9a0"];
   ID   [label="ID"];
-  EX   [label="EX"];
+  EX   [label="EX", fillcolor="#ffe3c2"];
   MEM  [label="MEM", fillcolor="#dbe8ff"];
-  WB   [label="WB"];
+  WB   [label="WB", fillcolor="#dbe8ff"];
   HALT [label="HALT", shape=doublecircle, fillcolor="#ffd6d6"];
 
+  IF   -> IF   [label="中断 csr_irq\n(mip & mie & MIE)\npc ← mtvec, mepc ← PC",
+                color="#e67e22", fontcolor="#e67e22"];
   IF   -> ID   [label="ir ← imem_rdata\nir_pc ← pc"];
-  ID   -> EX   [label="A ← rs1\nB ← rs2\n(ecall 则置 halt)"];
-  EX   -> MEM  [label="ALUOut ← alu\npc_next ← target"];
+  ID   -> EX   [label="A ← rs1\nB ← rs2\n(a_reg 供 CSR 源操作数)"];
+  EX   -> MEM  [label="ALUOut ← alu\npc_next ← target\ncsr_old ← CSR 旧值\n(CSR 写在此拍提交)"];
+  EX   -> IF   [label="同步异常\npc ← mtvec\nmepc/mcause/mtval 更新\n或 mret: pc ← mepc",
+                color="#c0392b", fontcolor="#c0392b"];
   MEM  -> MEM  [label="!dmem_ready\n(等慢速外设)"];
   MEM  -> WB   [label="MDR ← dmem_rdata"];
-  WB   -> IF   [label="写回寄存器\npc ← pc_next"];
-  WB   -> HALT [label="halt", color="#c0392b", fontcolor="#c0392b"];
+  WB   -> IF   [label="写回寄存器\n(含 CSR 旧值 → rd)\npc ← pc_next"];
+  WB   -> HALT [label="ecall 且 mtvec==0", color="#c0392b", fontcolor="#c0392b"];
 }

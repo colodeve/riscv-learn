@@ -5,7 +5,7 @@ digraph soc {
          fillcolor="#eaf1fb", color="#8fa3bf"];
   edge  [fontname="Noto Sans CJK SC", fontsize=9, color="#5b6f8c"];
 
-  cpu   [label="rv32i_core\n(多周期 5 态)", fillcolor="#ffd9a0"];
+  cpu   [label="rv32i_core / rv32i_pipe\n(CORE_PIPE 选择)\n内含 CSR / 陷阱", fillcolor="#ffd9a0"];
   imem  [label="imem\n0x0000_0000\n(取指口)"];
   dec   [label="地址译码\naddr[31:28]", shape=diamond, fillcolor="#e6f4ea", style="filled"];
   dmem  [label="dmem\n0x0000_0000\n数据 4KB"];
