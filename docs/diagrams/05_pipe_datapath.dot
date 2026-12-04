@@ -1,0 +1,112 @@
+digraph pipe {
+  graph [rankdir=LR, fontname="Noto Sans CJK SC", fontsize=12, nodesep=0.45, ranksep=0.80,
+         bgcolor="white", newrank=true,
+         label=<<B>RV32I 五级流水线数据通路（转发 / 冒险 / CSR / 陷阱）</B><BR/><FONT POINT-SIZE="10">蓝＝组合逻辑　黄＝流水寄存器　绿虚＝转发　红＝重定向/写回　橙虚＝停顿与冲刷</FONT>>,
+         labelloc="t"];
+  node [fontname="Noto Sans CJK SC", fontsize=10, shape=box, style="rounded,filled",
+        fillcolor="#eaf1fb", color="#8fa3bf", margin="0.10,0.06"];
+  edge [fontname="Noto Sans CJK SC", fontsize=8, color="#5b6f8c"];
+
+  // ================= ① IF =================
+  subgraph cluster_if {
+    label="① IF 取指"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
+    pc   [label="PC", fillcolor="#ffd9a0"];
+    imem [label="imem\n指令存储器"];
+    pc -> imem [label="地址"];
+  }
+
+  r_ifid [label="IF/ID\nir, pc", style="rounded,dashed,filled", fillcolor="#fff3cd"];
+
+  // ================= ② ID =================
+  subgraph cluster_id {
+    label="② ID 译码 / 冒险检测"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
+    ctl [label="control +\nalu_decoder +\nimm_gen", fillcolor="#dbe8ff"];
+    sys [label="sys_dec\nZicsr/ecall/mret", fillcolor="#dbe8ff"];
+    rf  [label="regfile 32×32\n(WB→ID 旁路)", fillcolor="#dbe8ff"];
+    haz [label="冒险检测\nload-use\n/ dmem_ready", shape=diamond, style="filled",
+         fillcolor="#fde8d7", color="#d98b3a"];
+    { rank=same; ctl; sys; rf; haz; }
+  }
+
+  r_idex [label="ID/EX\nA, B, imm\nrs1/rs2/rd\nctrl, sys\ncsr_addr, uimm",
+          style="rounded,dashed,filled", fillcolor="#fff3cd"];
+
+  // ================= ③ EX =================
+  subgraph cluster_ex {
+    label="③ EX 执行"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
+    fwd  [label="转发选择\nEX/MEM > MEM/WB", shape=diamond, style="filled",
+          fillcolor="#e6f4ea", color="#8fa3bf"];
+    alu  [label="alu32\n(组合)", fillcolor="#dbe8ff"];
+    tgt  [label="分支/jal 目标\npc+imm / rs1+imm", fillcolor="#dbe8ff"];
+    csrn [label="csr 文件\nmstatus misa mie mtvec\nmepc mcause mtval\nmcycle minstret\n读=组合，写在 EX 末提交", fillcolor="#dbe8ff"];
+    exc  [label="异常/中断判定\nillegal/misaligned\n/ecall/ebreak/irq", shape=diamond, style="filled",
+          fillcolor="#ffd6d6", color="#c0392b"];
+    { rank=same; fwd; alu; tgt; csrn; exc; }
+  }
+
+  r_exmem [label="EX/MEM\nalu, sdata\nrd, f3, ctrl",
+           style="rounded,dashed,filled", fillcolor="#fff3cd"];
+
+  // ================= ④ MEM =================
+  subgraph cluster_mem {
+    label="④ MEM 访存"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
+    mem [label="dmem / mmio / 帧缓冲\n(dmem_ready 拉低则整体冻结)", fillcolor="#dbe8ff"];
+  }
+
+  r_memwb [label="MEM/WB\ndata, rd, ctrl", style="rounded,dashed,filled", fillcolor="#fff3cd"];
+
+  // ================= ⑤ WB =================
+  subgraph cluster_wb {
+    label="⑤ WB 写回"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
+    wbmux [label="写回选择\npc+4 / load\n/ alu / CSR 旧值", shape=diamond, style="filled",
+           fillcolor="#e6f4ea", color="#8fa3bf"];
+  }
+
+  haltnode [label="ecall (mtvec==0)\n→ halt", fillcolor="#ffd6d6"];
+
+  // ================= 主链（自左向右的数据流）=================
+  imem    -> r_ifid [label="instr"];
+  r_ifid  -> ctl    [label="ir"];
+  r_ifid  -> rf     [label="rs1/rs2"];
+  r_ifid  -> sys    [label="SYSTEM", style=dotted];
+  rf      -> r_idex [label="A / B"];
+  ctl     -> r_idex [label="ctrl / imm"];
+  sys     -> r_idex [label="sys", style=dotted];
+  r_idex  -> fwd    [label="rs1/rs2"];
+  r_idex  -> csrn   [label="addr / op / wdata"];
+  r_idex  -> tgt    [label="jalr 源 rs1"];
+  r_ifid  -> haz    [label="rs1/rs2/rd（相关性判定）", style=dotted];
+  fwd     -> alu    [label="操作数"];
+  alu     -> r_exmem;
+  csrn    -> r_exmem [label="CSR 旧值 → rd", style=dashed, color="#c0392b", fontcolor="#c0392b"];
+  r_exmem -> mem    [label="addr / sdata / we,re"];
+  mem     -> r_memwb [label="load_data"];
+  r_memwb -> wbmux;
+  wbmux   -> rf     [label="wdata（WB 拍写回）", color="#c0392b", fontcolor="#c0392b",
+                     penwidth=1.4, constraint=false];
+
+  // ================= 转发（绿，逐条画出）=================
+  r_exmem -> fwd   [label="EX/MEM 转发", style=dashed, color="#2e8b57", fontcolor="#2e8b57",
+                    constraint=false];
+  r_memwb -> fwd   [label="MEM/WB 转发", style=dashed, color="#2e8b57", fontcolor="#2e8b57",
+                    constraint=false];
+
+  // ================= 停顿 / 冲刷（橙，逐条画出）=================
+  haz -> pc     [label="冻结 PC（PC 保持）", style=dashed, color="#d98b3a", fontcolor="#d98b3a",
+                 constraint=false];
+  haz -> r_ifid [label="冻结 IF/ID", style=dashed, color="#d98b3a", fontcolor="#d98b3a",
+                 constraint=false];
+  haz -> r_idex [label="ID/EX 插气泡", style=dashed, color="#d98b3a", fontcolor="#d98b3a",
+                 constraint=false];
+
+  // ================= 重定向（红，逐条画出）=================
+  tgt -> pc     [label="分支/jal 重定向：pc ← pc+imm 或 rs1+imm\n（冲刷 IF/ID、ID/EX，2 拍惩罚）",
+                 color="#c0392b", fontcolor="#c0392b", penwidth=1.4, constraint=false];
+  exc -> pc     [label="异常/中断：pc ← mtvec\n（本指令作废，冲刷 IF/ID、ID/EX）",
+                 color="#c0392b", fontcolor="#c0392b", penwidth=1.4, constraint=false];
+  csrn -> pc    [label="mret：pc ← mepc", color="#c0392b", fontcolor="#c0392b",
+                 penwidth=1.4, constraint=false];
+  exc -> csrn   [label="mepc / mcause / mtval\nmstatus.MIE→MPIE", style=dashed,
+                 color="#c0392b", fontcolor="#c0392b", constraint=false];
+  r_memwb -> haltnode [label="ecall", style=dotted, constraint=false];
+}
