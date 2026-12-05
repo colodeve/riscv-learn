@@ -60,6 +60,12 @@ module soc_top #(
   // 在这里根据“当前访问的是谁”拉低 dmem_ready 即可。
   wire dmem_ready = 1'b1;
 
+  // CLINT 输出（在下面实例化，这里先声明，供核的中断输入使用）
+  wire [31:0] clint_rdata;
+  wire        clint_mtip;
+  wire [63:0] clint_mtime;
+  wire [31:0] core_mip = {24'd0, clint_mtip, 7'd0};   // bit7 = MTIP
+
   generate
     if (CORE_PIPE) begin : g_pipe
       rv32i_pipe #(.RESET_PC(MEM_BASE)) u_core (
@@ -68,6 +74,7 @@ module soc_top #(
           .dmem_addr(dmem_addr), .dmem_wdata(dmem_wdata),
           .dmem_we(dmem_we), .dmem_re(dmem_re), .dmem_f3(dmem_f3),
           .dmem_rdata(dmem_rdata), .dmem_ready(dmem_ready),
+          .mip_i(core_mip),
           .pc_out(core_pc),
           .halt_out(core_halt),
           .instret_o(core_instret),
@@ -80,6 +87,7 @@ module soc_top #(
           .dmem_addr(dmem_addr), .dmem_wdata(dmem_wdata),
           .dmem_we(dmem_we), .dmem_re(dmem_re), .dmem_f3(dmem_f3),
           .dmem_rdata(dmem_rdata), .dmem_ready(dmem_ready),
+          .mip_i(core_mip),
           .pc_out(core_pc),
           .halt_out(core_halt),
           .instret_o(core_instret),
@@ -95,7 +103,11 @@ module soc_top #(
   wire [31:0] dmem_off = dmem_addr - MEM_BASE;
   wire imem_hit = (imem_off < MEM_BYTES);
   wire dmem_hit = (dmem_off < MEM_BYTES);
-  wire is_io    = (dmem_addr[31:16] == 16'h2000) || (dmem_addr[31:16] == 16'ha000);
+  wire is_clint = (dmem_addr[31:16] == 16'ha000) &&
+                  (dmem_addr[15:0] == 16'h0048 || dmem_addr[15:0] == 16'h004c ||
+                   dmem_addr[15:0] == 16'h4000 || dmem_addr[15:0] == 16'h4004);
+  wire is_io    = ((dmem_addr[31:16] == 16'h2000) || (dmem_addr[31:16] == 16'ha000)) &&
+                  !is_clint;
   wire is_vram  = ((dmem_addr & 32'hF000_0000) == 32'h3000_0000);
 
   // ---------------- 指令存储器 ----------------
@@ -113,16 +125,30 @@ module soc_top #(
   // ---------------- 数据存储器 ----------------
   wire [31:0] ram_rdata;
   dmem #(
-      .WORDS(MEM_WORDS)
+      .WORDS(MEM_WORDS),
+      .INIT_FILE(INIT_FILE)
   ) u_dmem (
       .clk(clk),
-      .mem_write(dmem_we & dmem_hit & ~is_io & ~is_vram),
+      .mem_write(dmem_we & dmem_hit & ~is_io & ~is_vram & ~is_clint),
       .funct3(dmem_f3),
       .addr(dmem_off),
       .store_data(dmem_wdata),
       .load_data(ram_rdata),
       .dbg_addr(dbg_dmem_addr - MEM_BASE),
       .dbg_data(dbg_dmem_data)
+  );
+
+  // ---------------- CLINT（mtime / mtimecmp -> MTIP） ----------------
+  clint u_clint (
+      .clk(clk),
+      .rst_n(rst_n),
+      .addr(dmem_addr),
+      .we(dmem_we && is_clint),
+      .wdata(dmem_wdata),
+      .rdata(clint_rdata),
+      .hit(),
+      .mtip(clint_mtip),
+      .mtime_o(clint_mtime)
   );
 
   // ---------------- MMIO ----------------
@@ -224,8 +250,9 @@ module soc_top #(
   );
 
   // ---------------- 读数据选择 ----------------
-  assign dmem_rdata = is_io   ? io_rdata
-                    : is_vram ? {24'b0, vram_rdata}
+  assign dmem_rdata = is_clint ? clint_rdata
+                    : is_io    ? io_rdata
+                    : is_vram  ? {24'b0, vram_rdata}
                     : dmem_hit ? ram_rdata
                                : 32'b0;
 endmodule

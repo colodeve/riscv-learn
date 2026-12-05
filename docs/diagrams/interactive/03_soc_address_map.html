@@ -107,251 +107,267 @@
  -->
 <!-- Title: soc Pages: 1 -->
 <svg
- viewBox="0.00 0.00 1183.00 655.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 650.5)">
+ viewBox="0.00 0.00 1183.00 757.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 752.75)">
 <title>soc</title>
-<polygon fill="white" stroke="none" points="-4,4 -4,-650.5 1179.25,-650.5 1179.25,4 -4,4"/>
-<text xml:space="preserve" text-anchor="start" x="532.88" y="-632.1" font-family="Noto Sans CJK SC" font-weight="bold" font-size="12.00">SoC 结构与地址空间</text>
+<polygon fill="white" stroke="none" points="-4,4 -4,-752.75 1179.25,-752.75 1179.25,4 -4,4"/>
+<text xml:space="preserve" text-anchor="start" x="532.88" y="-734.35" font-family="Noto Sans CJK SC" font-weight="bold" font-size="12.00">SoC 结构与地址空间</text>
 <!-- cpu -->
 <g id="node1" class="node">
 <title>cpu</title>
-<path fill="#ffd9a0" stroke="#8fa3bf" d="M157,-393.38C157,-393.38 12,-393.38 12,-393.38 6,-393.38 0,-387.38 0,-381.38 0,-381.38 0,-311.12 0,-311.12 0,-305.12 6,-299.12 12,-299.12 12,-299.12 157,-299.12 157,-299.12 163,-299.12 169,-305.12 169,-311.12 169,-311.12 169,-381.38 169,-381.38 169,-387.38 163,-393.38 157,-393.38"/>
-<text xml:space="preserve" text-anchor="middle" x="84.5" y="-378.93" font-family="Noto Sans CJK SC" font-size="11.00">rv32i_core / rv32i_pipe</text>
-<text xml:space="preserve" text-anchor="middle" x="84.5" y="-361.68" font-family="Noto Sans CJK SC" font-size="11.00">(CORE_PIPE 选择)</text>
-<text xml:space="preserve" text-anchor="middle" x="84.5" y="-344.43" font-family="Noto Sans CJK SC" font-size="11.00">含 CSR / 陷阱 / M 扩展</text>
-<text xml:space="preserve" text-anchor="middle" x="84.5" y="-327.18" font-family="Noto Sans CJK SC" font-size="11.00">RESET_PC = MEM_BASE</text>
-<text xml:space="preserve" text-anchor="middle" x="84.5" y="-309.93" font-family="Noto Sans CJK SC" font-size="11.00">mtvec==0 时 ecall/ebreak 停机</text>
+<path fill="#ffd9a0" stroke="#8fa3bf" d="M157,-250.62C157,-250.62 12,-250.62 12,-250.62 6,-250.62 0,-244.62 0,-238.62 0,-238.62 0,-168.38 0,-168.38 0,-162.38 6,-156.38 12,-156.38 12,-156.38 157,-156.38 157,-156.38 163,-156.38 169,-162.38 169,-168.38 169,-168.38 169,-238.62 169,-238.62 169,-244.62 163,-250.62 157,-250.62"/>
+<text xml:space="preserve" text-anchor="middle" x="84.5" y="-236.18" font-family="Noto Sans CJK SC" font-size="11.00">rv32i_core / rv32i_pipe</text>
+<text xml:space="preserve" text-anchor="middle" x="84.5" y="-218.93" font-family="Noto Sans CJK SC" font-size="11.00">(CORE_PIPE 选择)</text>
+<text xml:space="preserve" text-anchor="middle" x="84.5" y="-201.68" font-family="Noto Sans CJK SC" font-size="11.00">含 CSR / 陷阱 / M 扩展</text>
+<text xml:space="preserve" text-anchor="middle" x="84.5" y="-184.43" font-family="Noto Sans CJK SC" font-size="11.00">RESET_PC = MEM_BASE</text>
+<text xml:space="preserve" text-anchor="middle" x="84.5" y="-167.18" font-family="Noto Sans CJK SC" font-size="11.00">mtvec==0 时 ecall/ebreak 停机</text>
 </g>
 <!-- imem -->
 <g id="node2" class="node">
 <title>imem</title>
-<path fill="#eaf1fb" stroke="#8fa3bf" d="M457,-437.75C457,-437.75 294,-437.75 294,-437.75 288,-437.75 282,-431.75 282,-425.75 282,-425.75 282,-372.75 282,-372.75 282,-366.75 288,-360.75 294,-360.75 294,-360.75 457,-360.75 457,-360.75 463,-360.75 469,-366.75 469,-372.75 469,-372.75 469,-425.75 469,-425.75 469,-431.75 463,-437.75 457,-437.75"/>
-<text xml:space="preserve" text-anchor="middle" x="375.5" y="-423.3" font-family="Noto Sans CJK SC" font-size="11.00">imem</text>
-<text xml:space="preserve" text-anchor="middle" x="375.5" y="-406.05" font-family="Noto Sans CJK SC" font-size="11.00">MEM_BASE（默认 0x0000_0000，</text>
-<text xml:space="preserve" text-anchor="middle" x="375.5" y="-388.8" font-family="Noto Sans CJK SC" font-size="11.00">接 NEMU 时 0x8000_0000）</text>
-<text xml:space="preserve" text-anchor="middle" x="375.5" y="-371.55" font-family="Noto Sans CJK SC" font-size="11.00">(取指口)</text>
+<path fill="#eaf1fb" stroke="#8fa3bf" d="M457,-348C457,-348 294,-348 294,-348 288,-348 282,-342 282,-336 282,-336 282,-283 282,-283 282,-277 288,-271 294,-271 294,-271 457,-271 457,-271 463,-271 469,-277 469,-283 469,-283 469,-336 469,-336 469,-342 463,-348 457,-348"/>
+<text xml:space="preserve" text-anchor="middle" x="375.5" y="-333.55" font-family="Noto Sans CJK SC" font-size="11.00">imem</text>
+<text xml:space="preserve" text-anchor="middle" x="375.5" y="-316.3" font-family="Noto Sans CJK SC" font-size="11.00">MEM_BASE（默认 0x0000_0000，</text>
+<text xml:space="preserve" text-anchor="middle" x="375.5" y="-299.05" font-family="Noto Sans CJK SC" font-size="11.00">接 NEMU 时 0x8000_0000）</text>
+<text xml:space="preserve" text-anchor="middle" x="375.5" y="-281.8" font-family="Noto Sans CJK SC" font-size="11.00">(取指口)</text>
 </g>
 <!-- cpu&#45;&gt;imem -->
 <g id="edge1" class="edge">
 <title>cpu&#45;&gt;imem</title>
-<path fill="none" stroke="#5b6f8c" d="M169.48,-361.65C201.07,-367.44 237.38,-374.1 270.57,-380.19"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="269.74,-383.6 280.21,-381.96 271.01,-376.71 269.74,-383.6"/>
-<text xml:space="preserve" text-anchor="middle" x="225.5" y="-382.45" font-family="Noto Sans CJK SC" font-size="9.00">imem_addr</text>
+<path fill="none" stroke="#5b6f8c" d="M169.48,-234.3C201.21,-245.94 237.69,-259.32 271,-271.54"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="269.68,-274.78 280.28,-274.94 272.09,-268.21 269.68,-274.78"/>
+<text xml:space="preserve" text-anchor="middle" x="225.5" y="-270.94" font-family="Noto Sans CJK SC" font-size="9.00">imem_addr</text>
 </g>
 <!-- dec -->
 <g id="node3" class="node">
 <title>dec</title>
-<polygon fill="#e6f4ea" stroke="#8fa3bf" points="375.5,-335.75 301,-293.25 375.5,-250.75 450,-293.25 375.5,-335.75"/>
-<text xml:space="preserve" text-anchor="middle" x="375.5" y="-300.05" font-family="Noto Sans CJK SC" font-size="11.00">地址译码</text>
-<text xml:space="preserve" text-anchor="middle" x="375.5" y="-282.8" font-family="Noto Sans CJK SC" font-size="11.00">addr[31:28]</text>
+<polygon fill="#e6f4ea" stroke="#8fa3bf" points="375.5,-246 301,-203.5 375.5,-161 450,-203.5 375.5,-246"/>
+<text xml:space="preserve" text-anchor="middle" x="375.5" y="-210.3" font-family="Noto Sans CJK SC" font-size="11.00">地址译码</text>
+<text xml:space="preserve" text-anchor="middle" x="375.5" y="-193.05" font-family="Noto Sans CJK SC" font-size="11.00">addr[31:28]</text>
 </g>
 <!-- cpu&#45;&gt;dec -->
 <g id="edge2" class="edge">
 <title>cpu&#45;&gt;dec</title>
-<path fill="none" stroke="#5b6f8c" d="M169.48,-330.85C213.2,-322.83 265.94,-313.16 306.98,-305.63"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="307.54,-309.09 316.74,-303.84 306.27,-302.2 307.54,-309.09"/>
-<text xml:space="preserve" text-anchor="middle" x="225.5" y="-344.51" font-family="Noto Sans CJK SC" font-size="9.00">dmem_addr</text>
-<text xml:space="preserve" text-anchor="middle" x="225.5" y="-331.01" font-family="Noto Sans CJK SC" font-size="9.00">+dmem_we/re</text>
+<path fill="none" stroke="#5b6f8c" d="M169.48,-203.5C206.93,-203.5 251.01,-203.5 288.68,-203.5"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="288.64,-207 298.64,-203.5 288.64,-200 288.64,-207"/>
+<text xml:space="preserve" text-anchor="middle" x="225.5" y="-221.95" font-family="Noto Sans CJK SC" font-size="9.00">dmem_addr</text>
+<text xml:space="preserve" text-anchor="middle" x="225.5" y="-208.45" font-family="Noto Sans CJK SC" font-size="9.00">+dmem_we/re</text>
 </g>
 <!-- dmem -->
 <g id="node4" class="node">
 <title>dmem</title>
-<path fill="#eaf1fb" stroke="#8fa3bf" d="M748,-408.12C748,-408.12 582.75,-408.12 582.75,-408.12 576.75,-408.12 570.75,-402.12 570.75,-396.12 570.75,-396.12 570.75,-360.38 570.75,-360.38 570.75,-354.38 576.75,-348.38 582.75,-348.38 582.75,-348.38 748,-348.38 748,-348.38 754,-348.38 760,-354.38 760,-360.38 760,-360.38 760,-396.12 760,-396.12 760,-402.12 754,-408.12 748,-408.12"/>
-<text xml:space="preserve" text-anchor="middle" x="665.38" y="-393.68" font-family="Noto Sans CJK SC" font-size="11.00">dmem</text>
-<text xml:space="preserve" text-anchor="middle" x="665.38" y="-376.43" font-family="Noto Sans CJK SC" font-size="11.00">MEM_BASE</text>
-<text xml:space="preserve" text-anchor="middle" x="665.38" y="-359.18" font-family="Noto Sans CJK SC" font-size="11.00">数据 16KB（MEM_WORDS=4096）</text>
+<path fill="#eaf1fb" stroke="#8fa3bf" d="M748,-466.38C748,-466.38 582.75,-466.38 582.75,-466.38 576.75,-466.38 570.75,-460.38 570.75,-454.38 570.75,-454.38 570.75,-418.62 570.75,-418.62 570.75,-412.62 576.75,-406.62 582.75,-406.62 582.75,-406.62 748,-406.62 748,-406.62 754,-406.62 760,-412.62 760,-418.62 760,-418.62 760,-454.38 760,-454.38 760,-460.38 754,-466.38 748,-466.38"/>
+<text xml:space="preserve" text-anchor="middle" x="665.38" y="-451.93" font-family="Noto Sans CJK SC" font-size="11.00">dmem</text>
+<text xml:space="preserve" text-anchor="middle" x="665.38" y="-434.68" font-family="Noto Sans CJK SC" font-size="11.00">MEM_BASE</text>
+<text xml:space="preserve" text-anchor="middle" x="665.38" y="-417.43" font-family="Noto Sans CJK SC" font-size="11.00">数据 16KB（MEM_WORDS=4096）</text>
 </g>
 <!-- dec&#45;&gt;dmem -->
 <g id="edge3" class="edge">
 <title>dec&#45;&gt;dmem</title>
-<path fill="none" stroke="#5b6f8c" d="M425.33,-307.67C462.02,-318.5 513.61,-333.73 559.49,-347.28"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="558.36,-350.6 568.95,-350.07 560.35,-343.88 558.36,-350.6"/>
-<text xml:space="preserve" text-anchor="middle" x="519.88" y="-345.79" font-family="Noto Sans CJK SC" font-size="9.00">0x0xxx_xxxx</text>
+<path fill="none" stroke="#5b6f8c" d="M418.14,-222C435.4,-231.16 454.69,-243.49 469,-258.5 485.33,-275.62 480.58,-286.01 494,-305.5 523.43,-348.24 529.19,-362.42 570.75,-393.5 574.02,-395.95 577.46,-398.3 581,-400.56"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="578.9,-403.38 589.28,-405.52 582.5,-397.38 578.9,-403.38"/>
+<text xml:space="preserve" text-anchor="middle" x="519.88" y="-376.84" font-family="Noto Sans CJK SC" font-size="9.00">0x0xxx_xxxx</text>
 </g>
 <!-- mmio -->
 <g id="node5" class="node">
 <title>mmio</title>
-<path fill="#eaf1fb" stroke="#8fa3bf" d="M733.75,-323.12C733.75,-323.12 597,-323.12 597,-323.12 591,-323.12 585,-317.12 585,-311.12 585,-311.12 585,-275.38 585,-275.38 585,-269.38 591,-263.38 597,-263.38 597,-263.38 733.75,-263.38 733.75,-263.38 739.75,-263.38 745.75,-269.38 745.75,-275.38 745.75,-275.38 745.75,-311.12 745.75,-311.12 745.75,-317.12 739.75,-323.12 733.75,-323.12"/>
-<text xml:space="preserve" text-anchor="middle" x="665.38" y="-308.68" font-family="Noto Sans CJK SC" font-size="11.00">mmio</text>
-<text xml:space="preserve" text-anchor="middle" x="665.38" y="-291.43" font-family="Noto Sans CJK SC" font-size="11.00">0x2000_0000（本地）</text>
-<text xml:space="preserve" text-anchor="middle" x="665.38" y="-274.18" font-family="Noto Sans CJK SC" font-size="11.00">0xa000_0000（NEMU 别名）</text>
+<path fill="#eaf1fb" stroke="#8fa3bf" d="M733.75,-381.38C733.75,-381.38 597,-381.38 597,-381.38 591,-381.38 585,-375.38 585,-369.38 585,-369.38 585,-333.62 585,-333.62 585,-327.62 591,-321.62 597,-321.62 597,-321.62 733.75,-321.62 733.75,-321.62 739.75,-321.62 745.75,-327.62 745.75,-333.62 745.75,-333.62 745.75,-369.38 745.75,-369.38 745.75,-375.38 739.75,-381.38 733.75,-381.38"/>
+<text xml:space="preserve" text-anchor="middle" x="665.38" y="-366.93" font-family="Noto Sans CJK SC" font-size="11.00">mmio</text>
+<text xml:space="preserve" text-anchor="middle" x="665.38" y="-349.68" font-family="Noto Sans CJK SC" font-size="11.00">0x2000_0000（本地）</text>
+<text xml:space="preserve" text-anchor="middle" x="665.38" y="-332.43" font-family="Noto Sans CJK SC" font-size="11.00">0xa000_0000（NEMU 别名）</text>
 </g>
 <!-- dec&#45;&gt;mmio -->
 <g id="edge4" class="edge">
 <title>dec&#45;&gt;mmio</title>
-<path fill="none" stroke="#5b6f8c" d="M450.63,-293.25C488.01,-293.25 533.67,-293.25 573.18,-293.25"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="573.17,-296.75 583.17,-293.25 573.17,-289.75 573.17,-296.75"/>
-<text xml:space="preserve" text-anchor="middle" x="519.88" y="-298.2" font-family="Noto Sans CJK SC" font-size="9.00">0x2xxx_xxxx</text>
+<path fill="none" stroke="#5b6f8c" d="M415.62,-223.61C461.74,-247.32 539.21,-287.15 595.46,-316.07"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="593.52,-319.01 604.01,-320.47 596.72,-312.78 593.52,-319.01"/>
+<text xml:space="preserve" text-anchor="middle" x="519.88" y="-291.31" font-family="Noto Sans CJK SC" font-size="9.00">0x2xxx_xxxx</text>
 </g>
 <!-- vga -->
 <g id="node6" class="node">
 <title>vga</title>
-<path fill="#eaf1fb" stroke="#8fa3bf" d="M921.12,-42.5C921.12,-42.5 863.88,-42.5 863.88,-42.5 857.88,-42.5 851.88,-36.5 851.88,-30.5 851.88,-30.5 851.88,-12 851.88,-12 851.88,-6 857.88,0 863.88,0 863.88,0 921.12,0 921.12,0 927.12,0 933.12,-6 933.12,-12 933.12,-12 933.12,-30.5 933.12,-30.5 933.12,-36.5 927.12,-42.5 921.12,-42.5"/>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-28.05" font-family="Noto Sans CJK SC" font-size="11.00">vga 帧缓冲</text>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-10.8" font-family="Noto Sans CJK SC" font-size="11.00">0x3000_0000</text>
+<path fill="#eaf1fb" stroke="#8fa3bf" d="M921.12,-144.75C921.12,-144.75 863.88,-144.75 863.88,-144.75 857.88,-144.75 851.88,-138.75 851.88,-132.75 851.88,-132.75 851.88,-114.25 851.88,-114.25 851.88,-108.25 857.88,-102.25 863.88,-102.25 863.88,-102.25 921.12,-102.25 921.12,-102.25 927.12,-102.25 933.12,-108.25 933.12,-114.25 933.12,-114.25 933.12,-132.75 933.12,-132.75 933.12,-138.75 927.12,-144.75 921.12,-144.75"/>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-130.3" font-family="Noto Sans CJK SC" font-size="11.00">vga 帧缓冲</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-113.05" font-family="Noto Sans CJK SC" font-size="11.00">0x3000_0000</text>
 </g>
 <!-- dec&#45;&gt;vga -->
 <g id="edge5" class="edge">
 <title>dec&#45;&gt;vga</title>
-<path fill="none" stroke="#5b6f8c" d="M412.75,-271.75C486.49,-228.39 659.81,-128.35 811,-55.25 820.63,-50.59 831.06,-45.92 841.12,-41.6"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="842.19,-44.95 850.03,-37.82 839.46,-38.5 842.19,-44.95"/>
-<text xml:space="preserve" text-anchor="middle" x="665.38" y="-186.24" font-family="Noto Sans CJK SC" font-size="9.00">0x3xxx_xxxx</text>
+<path fill="none" stroke="#5b6f8c" d="M434.58,-194.48C536.07,-178.71 744.06,-146.4 840.41,-131.44"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="840.76,-134.92 850.1,-129.93 839.68,-128.01 840.76,-134.92"/>
+<text xml:space="preserve" text-anchor="middle" x="665.38" y="-178.03" font-family="Noto Sans CJK SC" font-size="9.00">0x3xxx_xxxx</text>
 </g>
 <!-- sw -->
 <g id="node7" class="node">
 <title>sw</title>
-<path fill="#eaf1fb" stroke="#8fa3bf" d="M909.88,-620.5C909.88,-620.5 875.12,-620.5 875.12,-620.5 869.12,-620.5 863.12,-614.5 863.12,-608.5 863.12,-608.5 863.12,-590 863.12,-590 863.12,-584 869.12,-578 875.12,-578 875.12,-578 909.88,-578 909.88,-578 915.88,-578 921.88,-584 921.88,-590 921.88,-590 921.88,-608.5 921.88,-608.5 921.88,-614.5 915.88,-620.5 909.88,-620.5"/>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-606.05" font-family="Noto Sans CJK SC" font-size="11.00">SW</text>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-588.8" font-family="Noto Sans CJK SC" font-size="11.00">+0x00 读</text>
+<path fill="#eaf1fb" stroke="#8fa3bf" d="M909.88,-722.75C909.88,-722.75 875.12,-722.75 875.12,-722.75 869.12,-722.75 863.12,-716.75 863.12,-710.75 863.12,-710.75 863.12,-692.25 863.12,-692.25 863.12,-686.25 869.12,-680.25 875.12,-680.25 875.12,-680.25 909.88,-680.25 909.88,-680.25 915.88,-680.25 921.88,-686.25 921.88,-692.25 921.88,-692.25 921.88,-710.75 921.88,-710.75 921.88,-716.75 915.88,-722.75 909.88,-722.75"/>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-708.3" font-family="Noto Sans CJK SC" font-size="11.00">SW</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-691.05" font-family="Noto Sans CJK SC" font-size="11.00">+0x00 读</text>
 </g>
 <!-- mmio&#45;&gt;sw -->
 <g id="edge6" class="edge">
 <title>mmio&#45;&gt;sw</title>
-<path fill="none" stroke="#5b6f8c" d="M746,-322.84C751.19,-326.79 755.95,-331.24 760,-336.25 792.77,-376.8 777.61,-525.21 811,-565.25 821.48,-577.81 837.41,-585.82 852.34,-590.89"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="850.92,-594.12 861.5,-593.65 852.93,-587.41 850.92,-594.12"/>
+<path fill="none" stroke="#5b6f8c" d="M746.19,-380.94C751.34,-384.92 756.04,-389.42 760,-394.5 797.96,-443.16 772.29,-619.43 811,-667.5 821.26,-680.24 837.16,-688.28 852.13,-693.32"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="850.73,-696.56 861.31,-696.05 852.73,-689.85 850.73,-696.56"/>
 </g>
 <!-- btn -->
 <g id="node8" class="node">
 <title>btn</title>
-<path fill="#eaf1fb" stroke="#8fa3bf" d="M909.88,-552.5C909.88,-552.5 875.12,-552.5 875.12,-552.5 869.12,-552.5 863.12,-546.5 863.12,-540.5 863.12,-540.5 863.12,-522 863.12,-522 863.12,-516 869.12,-510 875.12,-510 875.12,-510 909.88,-510 909.88,-510 915.88,-510 921.88,-516 921.88,-522 921.88,-522 921.88,-540.5 921.88,-540.5 921.88,-546.5 915.88,-552.5 909.88,-552.5"/>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-538.05" font-family="Noto Sans CJK SC" font-size="11.00">BTN</text>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-520.8" font-family="Noto Sans CJK SC" font-size="11.00">+0x04 读</text>
+<path fill="#eaf1fb" stroke="#8fa3bf" d="M909.88,-654.75C909.88,-654.75 875.12,-654.75 875.12,-654.75 869.12,-654.75 863.12,-648.75 863.12,-642.75 863.12,-642.75 863.12,-624.25 863.12,-624.25 863.12,-618.25 869.12,-612.25 875.12,-612.25 875.12,-612.25 909.88,-612.25 909.88,-612.25 915.88,-612.25 921.88,-618.25 921.88,-624.25 921.88,-624.25 921.88,-642.75 921.88,-642.75 921.88,-648.75 915.88,-654.75 909.88,-654.75"/>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-640.3" font-family="Noto Sans CJK SC" font-size="11.00">BTN</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-623.05" font-family="Noto Sans CJK SC" font-size="11.00">+0x04 读</text>
 </g>
 <!-- mmio&#45;&gt;btn -->
 <g id="edge7" class="edge">
 <title>mmio&#45;&gt;btn</title>
-<path fill="none" stroke="#5b6f8c" d="M745.96,-323.57C751.09,-327.35 755.86,-331.56 760,-336.25 809.69,-392.51 760.45,-441.77 811,-497.25 821.75,-509.05 837.25,-516.89 851.79,-522.03"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="850.6,-525.33 861.19,-525.01 852.71,-518.65 850.6,-525.33"/>
+<path fill="none" stroke="#5b6f8c" d="M745.86,-381.2C751.09,-385.13 755.89,-389.54 760,-394.5 789.96,-430.64 780.49,-563.82 811,-599.5 821.45,-611.72 837.05,-619.65 851.73,-624.75"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="850.66,-628.08 861.24,-627.67 852.71,-621.39 850.66,-628.08"/>
 </g>
 <!-- uart -->
 <g id="node9" class="node">
 <title>uart</title>
-<path fill="#dbe8ff" stroke="#8fa3bf" d="M962,-484.75C962,-484.75 823,-484.75 823,-484.75 817,-484.75 811,-478.75 811,-472.75 811,-472.75 811,-419.75 811,-419.75 811,-413.75 817,-407.75 823,-407.75 823,-407.75 962,-407.75 962,-407.75 968,-407.75 974,-413.75 974,-419.75 974,-419.75 974,-472.75 974,-472.75 974,-478.75 968,-484.75 962,-484.75"/>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-470.3" font-family="Noto Sans CJK SC" font-size="11.00">UART</text>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-453.05" font-family="Noto Sans CJK SC" font-size="11.00">+0x08 写 / 读状态</text>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-435.8" font-family="Noto Sans CJK SC" font-size="11.00">+0x0c 读</text>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-418.55" font-family="Noto Sans CJK SC" font-size="11.00">别名 0xa00003f8 / 0xa00003fc</text>
+<path fill="#dbe8ff" stroke="#8fa3bf" d="M962,-587C962,-587 823,-587 823,-587 817,-587 811,-581 811,-575 811,-575 811,-522 811,-522 811,-516 817,-510 823,-510 823,-510 962,-510 962,-510 968,-510 974,-516 974,-522 974,-522 974,-575 974,-575 974,-581 968,-587 962,-587"/>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-572.55" font-family="Noto Sans CJK SC" font-size="11.00">UART</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-555.3" font-family="Noto Sans CJK SC" font-size="11.00">+0x08 写 / 读状态</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-538.05" font-family="Noto Sans CJK SC" font-size="11.00">+0x0c 读</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-520.8" font-family="Noto Sans CJK SC" font-size="11.00">别名 0xa00003f8 / 0xa00003fc</text>
 </g>
 <!-- mmio&#45;&gt;uart -->
 <g id="edge13" class="edge">
 <title>mmio&#45;&gt;uart</title>
-<path fill="none" stroke="#5b6f8c" stroke-width="2" d="M740.19,-323.42C747.13,-327.35 753.85,-331.63 760,-336.25 787.71,-357.07 784.75,-372.62 811,-395.25 813.14,-397.09 815.35,-398.92 817.61,-400.72"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" stroke-width="2" points="814.08,-402.43 824.16,-405.69 818.31,-396.85 814.08,-402.43"/>
+<path fill="none" stroke="#5b6f8c" stroke-width="2" d="M743.82,-381.64C749.63,-385.49 755.12,-389.76 760,-394.5 796.64,-430.09 776.82,-459.53 811,-497.5 812.45,-499.11 813.97,-500.7 815.54,-502.25"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" stroke-width="2" points="811.77,-503.55 821.52,-507.69 816.48,-498.37 811.77,-503.55"/>
 </g>
 <!-- led -->
 <g id="node10" class="node">
 <title>led</title>
-<path fill="#eaf1fb" stroke="#8fa3bf" d="M909.88,-382.5C909.88,-382.5 875.12,-382.5 875.12,-382.5 869.12,-382.5 863.12,-376.5 863.12,-370.5 863.12,-370.5 863.12,-352 863.12,-352 863.12,-346 869.12,-340 875.12,-340 875.12,-340 909.88,-340 909.88,-340 915.88,-340 921.88,-346 921.88,-352 921.88,-352 921.88,-370.5 921.88,-370.5 921.88,-376.5 915.88,-382.5 909.88,-382.5"/>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-368.05" font-family="Noto Sans CJK SC" font-size="11.00">LED</text>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-350.8" font-family="Noto Sans CJK SC" font-size="11.00">+0x10 写</text>
+<path fill="#eaf1fb" stroke="#8fa3bf" d="M909.88,-484.75C909.88,-484.75 875.12,-484.75 875.12,-484.75 869.12,-484.75 863.12,-478.75 863.12,-472.75 863.12,-472.75 863.12,-454.25 863.12,-454.25 863.12,-448.25 869.12,-442.25 875.12,-442.25 875.12,-442.25 909.88,-442.25 909.88,-442.25 915.88,-442.25 921.88,-448.25 921.88,-454.25 921.88,-454.25 921.88,-472.75 921.88,-472.75 921.88,-478.75 915.88,-484.75 909.88,-484.75"/>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-470.3" font-family="Noto Sans CJK SC" font-size="11.00">LED</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-453.05" font-family="Noto Sans CJK SC" font-size="11.00">+0x10 写</text>
 </g>
 <!-- mmio&#45;&gt;led -->
 <g id="edge8" class="edge">
 <title>mmio&#45;&gt;led</title>
-<path fill="none" stroke="#5b6f8c" d="M746.06,-317.32C781.91,-328.15 822.63,-340.45 851.84,-349.27"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="850.8,-352.61 861.38,-352.15 852.82,-345.91 850.8,-352.61"/>
+<path fill="none" stroke="#5b6f8c" d="M735.82,-381.77C744.08,-385.84 752.3,-390.13 760,-394.5 783.91,-408.06 786.88,-416.31 811,-429.5 824.13,-436.68 839.09,-443.38 852.52,-448.89"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="850.92,-452.02 861.5,-452.49 853.52,-445.52 850.92,-452.02"/>
 </g>
 <!-- seg -->
 <g id="node11" class="node">
 <title>seg</title>
-<path fill="#eaf1fb" stroke="#8fa3bf" d="M929,-314.5C929,-314.5 856,-314.5 856,-314.5 850,-314.5 844,-308.5 844,-302.5 844,-302.5 844,-284 844,-284 844,-278 850,-272 856,-272 856,-272 929,-272 929,-272 935,-272 941,-278 941,-284 941,-284 941,-302.5 941,-302.5 941,-308.5 935,-314.5 929,-314.5"/>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-300.05" font-family="Noto Sans CJK SC" font-size="11.00">SEG×8</text>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-282.8" font-family="Noto Sans CJK SC" font-size="11.00">+0x14 / +0x18 写</text>
+<path fill="#eaf1fb" stroke="#8fa3bf" d="M929,-416.75C929,-416.75 856,-416.75 856,-416.75 850,-416.75 844,-410.75 844,-404.75 844,-404.75 844,-386.25 844,-386.25 844,-380.25 850,-374.25 856,-374.25 856,-374.25 929,-374.25 929,-374.25 935,-374.25 941,-380.25 941,-386.25 941,-386.25 941,-404.75 941,-404.75 941,-410.75 935,-416.75 929,-416.75"/>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-402.3" font-family="Noto Sans CJK SC" font-size="11.00">SEG×8</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-385.05" font-family="Noto Sans CJK SC" font-size="11.00">+0x14 / +0x18 写</text>
 </g>
 <!-- mmio&#45;&gt;seg -->
 <g id="edge9" class="edge">
 <title>mmio&#45;&gt;seg</title>
-<path fill="none" stroke="#5b6f8c" d="M746.06,-293.25C774.49,-293.25 805.98,-293.25 832.37,-293.25"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="832.21,-296.75 842.21,-293.25 832.21,-289.75 832.21,-296.75"/>
+<path fill="none" stroke="#5b6f8c" d="M746.06,-367.07C774.62,-372.66 806.27,-378.84 832.73,-384.01"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="831.76,-387.39 842.24,-385.87 833.1,-380.52 831.76,-387.39"/>
 </g>
 <!-- ps2 -->
 <g id="node12" class="node">
 <title>ps2</title>
-<path fill="#eaf1fb" stroke="#8fa3bf" d="M909.5,-246.5C909.5,-246.5 875.5,-246.5 875.5,-246.5 869.5,-246.5 863.5,-240.5 863.5,-234.5 863.5,-234.5 863.5,-216 863.5,-216 863.5,-210 869.5,-204 875.5,-204 875.5,-204 909.5,-204 909.5,-204 915.5,-204 921.5,-210 921.5,-216 921.5,-216 921.5,-234.5 921.5,-234.5 921.5,-240.5 915.5,-246.5 909.5,-246.5"/>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-232.05" font-family="Noto Sans CJK SC" font-size="11.00">PS/2</text>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-214.8" font-family="Noto Sans CJK SC" font-size="11.00">+0x1c 读</text>
+<path fill="#eaf1fb" stroke="#8fa3bf" d="M909.5,-348.75C909.5,-348.75 875.5,-348.75 875.5,-348.75 869.5,-348.75 863.5,-342.75 863.5,-336.75 863.5,-336.75 863.5,-318.25 863.5,-318.25 863.5,-312.25 869.5,-306.25 875.5,-306.25 875.5,-306.25 909.5,-306.25 909.5,-306.25 915.5,-306.25 921.5,-312.25 921.5,-318.25 921.5,-318.25 921.5,-336.75 921.5,-336.75 921.5,-342.75 915.5,-348.75 909.5,-348.75"/>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-334.3" font-family="Noto Sans CJK SC" font-size="11.00">PS/2</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-317.05" font-family="Noto Sans CJK SC" font-size="11.00">+0x1c 读</text>
 </g>
 <!-- mmio&#45;&gt;ps2 -->
 <g id="edge10" class="edge">
 <title>mmio&#45;&gt;ps2</title>
-<path fill="none" stroke="#5b6f8c" d="M746.06,-269.18C782.02,-258.32 822.88,-245.98 852.12,-237.15"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="853.1,-240.51 861.66,-234.26 851.07,-233.81 853.1,-240.51"/>
+<path fill="none" stroke="#5b6f8c" d="M746.06,-343C781.86,-339.19 822.52,-334.85 851.73,-331.74"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="852.03,-335.23 861.6,-330.69 851.29,-328.27 852.03,-335.23"/>
 </g>
 <!-- vmode -->
 <g id="node13" class="node">
 <title>vmode</title>
-<path fill="#eaf1fb" stroke="#8fa3bf" d="M911,-178.5C911,-178.5 874,-178.5 874,-178.5 868,-178.5 862,-172.5 862,-166.5 862,-166.5 862,-148 862,-148 862,-142 868,-136 874,-136 874,-136 911,-136 911,-136 917,-136 923,-142 923,-148 923,-148 923,-166.5 923,-166.5 923,-172.5 917,-178.5 911,-178.5"/>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-164.05" font-family="Noto Sans CJK SC" font-size="11.00">VGA 模式</text>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-146.8" font-family="Noto Sans CJK SC" font-size="11.00">+0x20 写</text>
+<path fill="#eaf1fb" stroke="#8fa3bf" d="M911,-280.75C911,-280.75 874,-280.75 874,-280.75 868,-280.75 862,-274.75 862,-268.75 862,-268.75 862,-250.25 862,-250.25 862,-244.25 868,-238.25 874,-238.25 874,-238.25 911,-238.25 911,-238.25 917,-238.25 923,-244.25 923,-250.25 923,-250.25 923,-268.75 923,-268.75 923,-274.75 917,-280.75 911,-280.75"/>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-266.3" font-family="Noto Sans CJK SC" font-size="11.00">VGA 模式</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-249.05" font-family="Noto Sans CJK SC" font-size="11.00">+0x20 写</text>
 </g>
 <!-- mmio&#45;&gt;vmode -->
 <g id="edge11" class="edge">
 <title>mmio&#45;&gt;vmode</title>
-<path fill="none" stroke="#5b6f8c" d="M704.48,-262.96C732.82,-241.29 772.99,-212.36 811,-191.25 823.64,-184.23 838.03,-177.72 851.11,-172.32"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="852.34,-175.6 860.32,-168.62 849.73,-169.1 852.34,-175.6"/>
+<path fill="none" stroke="#5b6f8c" d="M740.4,-321.25C777.31,-306.16 820.52,-288.51 851.25,-275.95"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="852.23,-279.33 860.17,-272.3 849.59,-272.85 852.23,-279.33"/>
 </g>
 <!-- fc -->
-<g id="node14" class="node">
+<g id="node15" class="node">
 <title>fc</title>
-<path fill="#eaf1fb" stroke="#8fa3bf" d="M909.88,-110.5C909.88,-110.5 875.12,-110.5 875.12,-110.5 869.12,-110.5 863.12,-104.5 863.12,-98.5 863.12,-98.5 863.12,-80 863.12,-80 863.12,-74 869.12,-68 875.12,-68 875.12,-68 909.88,-68 909.88,-68 915.88,-68 921.88,-74 921.88,-80 921.88,-80 921.88,-98.5 921.88,-98.5 921.88,-104.5 915.88,-110.5 909.88,-110.5"/>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-96.05" font-family="Noto Sans CJK SC" font-size="11.00">帧计数</text>
-<text xml:space="preserve" text-anchor="middle" x="892.5" y="-78.8" font-family="Noto Sans CJK SC" font-size="11.00">+0x24 读</text>
+<path fill="#eaf1fb" stroke="#8fa3bf" d="M909.88,-212.75C909.88,-212.75 875.12,-212.75 875.12,-212.75 869.12,-212.75 863.12,-206.75 863.12,-200.75 863.12,-200.75 863.12,-182.25 863.12,-182.25 863.12,-176.25 869.12,-170.25 875.12,-170.25 875.12,-170.25 909.88,-170.25 909.88,-170.25 915.88,-170.25 921.88,-176.25 921.88,-182.25 921.88,-182.25 921.88,-200.75 921.88,-200.75 921.88,-206.75 915.88,-212.75 909.88,-212.75"/>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-198.3" font-family="Noto Sans CJK SC" font-size="11.00">帧计数</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-181.05" font-family="Noto Sans CJK SC" font-size="11.00">+0x24 读</text>
 </g>
 <!-- mmio&#45;&gt;fc -->
 <g id="edge12" class="edge">
 <title>mmio&#45;&gt;fc</title>
-<path fill="none" stroke="#5b6f8c" d="M685.51,-263.08C710.44,-225.86 757.25,-162.66 811,-123.25 823.36,-114.19 838.49,-106.98 852.29,-101.58"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="853.4,-104.9 861.57,-98.16 850.98,-98.34 853.4,-104.9"/>
+<path fill="none" stroke="#5b6f8c" d="M695.43,-321.17C723.15,-293.52 767.08,-252.93 811,-225.5 823.79,-217.51 838.79,-210.6 852.35,-205.13"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="853.38,-208.49 861.44,-201.61 850.85,-201.96 853.38,-208.49"/>
 </g>
 <!-- nv -->
-<g id="node15" class="node">
+<g id="node16" class="node">
 <title>nv</title>
-<path fill="#fde8d7" stroke="#8fa3bf" d="M1163.25,-391.12C1163.25,-391.12 1037,-391.12 1037,-391.12 1031,-391.12 1025,-385.12 1025,-379.12 1025,-379.12 1025,-343.38 1025,-343.38 1025,-337.38 1031,-331.38 1037,-331.38 1037,-331.38 1163.25,-331.38 1163.25,-331.38 1169.25,-331.38 1175.25,-337.38 1175.25,-343.38 1175.25,-343.38 1175.25,-379.12 1175.25,-379.12 1175.25,-385.12 1169.25,-391.12 1163.25,-391.12"/>
-<text xml:space="preserve" text-anchor="middle" x="1100.12" y="-376.68" font-family="Noto Sans CJK SC" font-size="11.00">nvboard 虚拟开发板</text>
-<text xml:space="preserve" text-anchor="middle" x="1100.12" y="-359.43" font-family="Noto Sans CJK SC" font-size="11.00">(LED/数码管/开关/按钮</text>
-<text xml:space="preserve" text-anchor="middle" x="1100.12" y="-342.18" font-family="Noto Sans CJK SC" font-size="11.00">/UART 终端/PS2 键盘/VGA)</text>
+<path fill="#fde8d7" stroke="#8fa3bf" d="M1163.25,-493.38C1163.25,-493.38 1037,-493.38 1037,-493.38 1031,-493.38 1025,-487.38 1025,-481.38 1025,-481.38 1025,-445.62 1025,-445.62 1025,-439.62 1031,-433.62 1037,-433.62 1037,-433.62 1163.25,-433.62 1163.25,-433.62 1169.25,-433.62 1175.25,-439.62 1175.25,-445.62 1175.25,-445.62 1175.25,-481.38 1175.25,-481.38 1175.25,-487.38 1169.25,-493.38 1163.25,-493.38"/>
+<text xml:space="preserve" text-anchor="middle" x="1100.12" y="-478.93" font-family="Noto Sans CJK SC" font-size="11.00">nvboard 虚拟开发板</text>
+<text xml:space="preserve" text-anchor="middle" x="1100.12" y="-461.68" font-family="Noto Sans CJK SC" font-size="11.00">(LED/数码管/开关/按钮</text>
+<text xml:space="preserve" text-anchor="middle" x="1100.12" y="-444.43" font-family="Noto Sans CJK SC" font-size="11.00">/UART 终端/PS2 键盘/VGA)</text>
 </g>
 <!-- vga&#45;&gt;nv -->
-<g id="edge20" class="edge">
+<g id="edge21" class="edge">
 <title>vga&#45;&gt;nv</title>
-<path fill="none" stroke="#5b6f8c" d="M933.62,-31.26C947.84,-36.46 963.01,-44.14 974,-55.25 1048.23,-130.33 1080.39,-255.51 1092.61,-320.02"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="1089.1,-320.26 1094.33,-329.48 1095.98,-319.01 1089.1,-320.26"/>
+<path fill="none" stroke="#5b6f8c" d="M933.62,-133.51C947.84,-138.71 963.01,-146.39 974,-157.5 1048.23,-232.58 1080.39,-357.76 1092.61,-422.27"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="1089.1,-422.51 1094.33,-431.73 1095.98,-421.26 1089.1,-422.51"/>
 </g>
 <!-- sw&#45;&gt;nv -->
-<g id="edge17" class="edge">
+<g id="edge18" class="edge">
 <title>sw&#45;&gt;nv</title>
-<path fill="none" stroke="#5b6f8c" d="M932.78,-588.22C946.87,-582.9 962.17,-575.42 974,-565.25 1030.71,-516.49 1069.53,-435.45 1087.58,-391.62"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="932.04,-584.77 923.75,-591.37 934.35,-591.38 932.04,-584.77"/>
+<path fill="none" stroke="#5b6f8c" d="M932.78,-690.47C946.87,-685.15 962.17,-677.67 974,-667.5 1030.71,-618.74 1069.53,-537.7 1087.58,-493.87"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="932.04,-687.02 923.75,-693.62 934.35,-693.63 932.04,-687.02"/>
 </g>
 <!-- btn&#45;&gt;nv -->
-<g id="edge18" class="edge">
+<g id="edge19" class="edge">
 <title>btn&#45;&gt;nv</title>
-<path fill="none" stroke="#5b6f8c" d="M932.84,-518.52C946.53,-513.11 961.57,-506 974,-497.25 1016.11,-467.61 1054.6,-421.68 1077.46,-391.53"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="931.78,-515.18 923.64,-521.97 934.23,-521.74 931.78,-515.18"/>
+<path fill="none" stroke="#5b6f8c" d="M932.84,-620.77C946.53,-615.36 961.57,-608.25 974,-599.5 1016.11,-569.86 1054.6,-523.93 1077.46,-493.78"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="931.78,-617.43 923.64,-624.22 934.23,-623.99 931.78,-617.43"/>
 </g>
 <!-- uart&#45;&gt;nv -->
-<g id="edge14" class="edge">
+<g id="edge15" class="edge">
 <title>uart&#45;&gt;nv</title>
-<path fill="none" stroke="#5b6f8c" d="M974.47,-412.78C988,-407.19 1002.05,-401.38 1015.63,-395.76"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="1016.61,-399.15 1024.52,-392.09 1013.94,-392.68 1016.61,-399.15"/>
+<path fill="none" stroke="#5b6f8c" d="M974.47,-515.03C988,-509.44 1002.05,-503.63 1015.63,-498.01"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="1016.61,-501.4 1024.52,-494.34 1013.94,-494.93 1016.61,-501.4"/>
 </g>
 <!-- led&#45;&gt;nv -->
-<g id="edge15" class="edge">
+<g id="edge16" class="edge">
 <title>led&#45;&gt;nv</title>
-<path fill="none" stroke="#5b6f8c" d="M922.09,-361.25C945.78,-361.25 980.73,-361.25 1013.33,-361.25"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="1013.23,-364.75 1023.23,-361.25 1013.23,-357.75 1013.23,-364.75"/>
+<path fill="none" stroke="#5b6f8c" d="M922.09,-463.5C945.78,-463.5 980.73,-463.5 1013.33,-463.5"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="1013.23,-467 1023.23,-463.5 1013.23,-460 1013.23,-467"/>
 </g>
 <!-- seg&#45;&gt;nv -->
-<g id="edge16" class="edge">
+<g id="edge17" class="edge">
 <title>seg&#45;&gt;nv</title>
-<path fill="none" stroke="#5b6f8c" d="M941.45,-309.11C963.06,-316.25 989.23,-324.91 1014,-333.1"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="1012.85,-336.41 1023.44,-336.22 1015.05,-329.76 1012.85,-336.41"/>
+<path fill="none" stroke="#5b6f8c" d="M941.45,-411.36C963.06,-418.5 989.23,-427.16 1014,-435.35"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="1012.85,-438.66 1023.44,-438.47 1015.05,-432.01 1012.85,-438.66"/>
 </g>
 <!-- ps2&#45;&gt;nv -->
-<g id="edge19" class="edge">
+<g id="edge20" class="edge">
 <title>ps2&#45;&gt;nv</title>
-<path fill="none" stroke="#5b6f8c" d="M932.18,-238.99C945.81,-244.5 960.97,-251.41 974,-259.25 1008.22,-279.84 1043.11,-309.12 1067.33,-331.02"/>
-<polygon fill="#5b6f8c" stroke="#5b6f8c" points="933.64,-235.8 923.06,-235.43 931.1,-242.33 933.64,-235.8"/>
+<path fill="none" stroke="#5b6f8c" d="M932.18,-341.24C945.81,-346.75 960.97,-353.66 974,-361.5 1008.22,-382.09 1043.11,-411.37 1067.33,-433.27"/>
+<polygon fill="#5b6f8c" stroke="#5b6f8c" points="933.64,-338.05 923.06,-337.68 931.1,-344.58 933.64,-338.05"/>
+</g>
+<!-- clint -->
+<g id="node14" class="node">
+<title>clint</title>
+<path fill="#fde8d7" stroke="#8fa3bf" d="M956,-77C956,-77 829,-77 829,-77 823,-77 817,-71 817,-65 817,-65 817,-12 817,-12 817,-6 823,0 829,0 829,0 956,0 956,0 962,0 968,-6 968,-12 968,-12 968,-65 968,-65 968,-71 962,-77 956,-77"/>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-62.55" font-family="Noto Sans CJK SC" font-size="11.00">CLINT</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-45.3" font-family="Noto Sans CJK SC" font-size="11.00">0xa0000048/4c mtime</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-28.05" font-family="Noto Sans CJK SC" font-size="11.00">0xa0004000/04 mtimecmp</text>
+<text xml:space="preserve" text-anchor="middle" x="892.5" y="-10.8" font-family="Noto Sans CJK SC" font-size="11.00">→ mip.MTIP(bit7)</text>
+</g>
+<!-- clint&#45;&gt;cpu -->
+<g id="edge14" class="edge">
+<title>clint&#45;&gt;cpu</title>
+<path fill="none" stroke="#c0392b" stroke-dasharray="5,2" d="M816.92,-49.63C701.58,-67.38 473.26,-104.58 282,-148.5 248.5,-156.19 212.16,-165.96 179.96,-175.11"/>
+<polygon fill="#c0392b" stroke="#c0392b" points="179.31,-171.66 170.66,-177.78 181.23,-178.39 179.31,-171.66"/>
+<text xml:space="preserve" text-anchor="middle" x="519.88" y="-109.51" font-family="Noto Sans CJK SC" font-size="9.00" fill="#c0392b">mtip</text>
 </g>
 </g>
 </svg>

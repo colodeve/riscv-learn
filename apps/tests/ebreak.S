@@ -4,7 +4,7 @@
     addi x2, x0, 7
     sw   x1, 0(x0)
     ebreak
-    addi x2, x0, 0xbad          # 不应被执行
+    addi x2, x0, 0x7ad          # 不应被执行
     ecall
 
 # EXPECT: x1 == 0x123

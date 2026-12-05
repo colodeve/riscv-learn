@@ -19,6 +19,8 @@ digraph hier {
   "soc_top/g_mc.u_core/u_sys" [label="u_sys : sys_dec", fillcolor="#eef3ff"];
   "soc_top/g_mc.u_core" -> "soc_top/g_mc.u_core/u_sys";
   "soc_top" -> "soc_top/g_mc.u_core";
+  "soc_top/u_clint" [label="u_clint : clint", fillcolor="#eef3ff"];
+  "soc_top" -> "soc_top/u_clint";
   "soc_top/u_dmem" [label="u_dmem : dmem", fillcolor="#eef3ff"];
   "soc_top" -> "soc_top/u_dmem";
   "soc_top/u_imem" [label="u_imem : imem", fillcolor="#eef3ff"];

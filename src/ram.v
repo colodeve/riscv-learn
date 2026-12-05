@@ -1,7 +1,8 @@
 `timescale 1ns / 1ps
 
 module dmem #(
-    parameter WORDS = 1024
+    parameter WORDS = 1024,
+    parameter INIT_FILE = ""     // 与 imem 加载同一份镜像：.rodata/.data 才能被 lbu/lw 读到
 ) (
     input  wire        clk,
     input  wire        mem_write,   // 来自控制单元,作用是区分 load/store
@@ -13,6 +14,19 @@ module dmem #(
     output wire [31:0] dbg_data     // 调试观察数据（输出）
 );
   reg [31:0] mem[0:WORDS-1];
+  reg [8*256-1:0] hex_path;
+  integer i;
+
+  // 程序镜像同时装进 dmem（哈佛结构下 imem 只负责取指）：
+  // 这样 lbu/lw 读 .rodata / .data 才有正确的初值；
+  // 其余单元清 0，等价于 .bss/未初始化数据为 0。
+  initial begin
+    for (i = 0; i < WORDS; i = i + 1) mem[i] = 32'd0;
+`ifndef YOSYS
+    if (!$value$plusargs("hex=%s", hex_path)) hex_path = INIT_FILE;
+    if (hex_path[7:0] != 8'h00) $readmemh(hex_path, mem);
+`endif
+  end
 
   // 索引位宽由容量自动推导：WORDS=1024 时 IDX_W=10，用 addr[11:2]
   localparam IDX_W = $clog2(WORDS);

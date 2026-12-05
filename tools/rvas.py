@@ -171,6 +171,9 @@ def mem_operand(tok, labels):
     if not m:
         raise ValueError(f"访存操作数格式错误: {tok}")
     off = imm(m.group(1), labels) if m.group(1) else 0
+    if not -2048 <= off <= 2047:
+        raise ValueError(f"访存偏移超出 12 位有符号范围(±2048): {tok}"
+                         f"  —— 用 lui 把基址指到附近再访存")
     return off, reg(m.group(2))
 
 

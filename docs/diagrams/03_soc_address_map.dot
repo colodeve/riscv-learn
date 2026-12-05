@@ -20,6 +20,8 @@ digraph soc {
   seg   [label="SEG×8\n+0x14 / +0x18 写"];
   ps2   [label="PS/2\n+0x1c 读"];
   vmode [label="VGA 模式\n+0x20 写"];
+  clint [label="CLINT\n0xa0000048/4c mtime\n0xa0004000/04 mtimecmp\n→ mip.MTIP(bit7)",
+         fillcolor="#fde8d7"];
   fc    [label="帧计数\n+0x24 读"];
 
   nv    [label="nvboard 虚拟开发板\n(LED/数码管/开关/按钮\n/UART 终端/PS2 键盘/VGA)",
@@ -33,10 +35,11 @@ digraph soc {
 
   mmio -> sw; mmio -> btn; mmio -> led; mmio -> seg; mmio -> ps2; mmio -> vmode; mmio -> fc;
   mmio -> uart [style=bold];
+  clint -> cpu [label="mtip", style=dashed, color="#c0392b", fontcolor="#c0392b"];
 
   uart -> nv; led -> nv; seg -> nv; sw -> nv [dir=back]; btn -> nv [dir=back];
   ps2 -> nv [dir=back]; vga -> nv;
 
-  { rank=same; sw; btn; led; seg; ps2; vmode; fc; }
+  { rank=same; sw; btn; led; seg; ps2; vmode; fc; clint; }
   { rank=same; uart; vga; }
 }

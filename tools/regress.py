@@ -146,12 +146,13 @@ def check_one(src, verbose, args_pipe=False):
     expected = parse_expected(src)
 
     regs, mems, stat, raw = run_sim(hexf, args_pipe)
-    cycles, _ = stat
     if regs is None:
         print(f"[{name}] FAIL 超时/未 halt")
         if verbose:
             print(raw)
         return 0, len(expected), []
+
+    cycles, _ = stat
 
     fails = []
     for lhs, rhs in expected:

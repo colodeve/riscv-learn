@@ -28,6 +28,7 @@ module rv32i_pipe #(
     output wire [ 2:0] dmem_f3,
     input  wire [31:0] dmem_rdata,
     input  wire        dmem_ready,
+    input  wire [31:0] mip_i,        // 外部中断挂起位（bit7 = MTIP 定时器）
     output wire [31:0] pc_out,
     output wire        halt_out,
     output wire [31:0] instret_o,     // 已退休指令数（性能计数）
@@ -304,7 +305,7 @@ module rv32i_pipe #(
       .trap_pc(idex_pc),
       .trap_tval(ex_tval),
       .mret(ex_mret_go),
-      .mip_i(32'd0),
+      .mip_i(mip_i),
       .instret_inc(memwb_valid && !halt),
       .mtvec_o(csr_mtvec),
       .mepc_o(csr_mepc),

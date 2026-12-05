@@ -28,6 +28,7 @@ module rv32i_core #(
     output wire [ 2:0] dmem_f3,
     input  wire [31:0] dmem_rdata,
     input  wire        dmem_ready,    // 慢速外设可拉低，让 MEM 状态等待
+    input  wire [31:0] mip_i,         // 外部中断挂起位（bit7 = MTIP 定时器）
     // 调试
     output wire [31:0] pc_out,
     output wire        halt_out,
@@ -203,7 +204,7 @@ module rv32i_core #(
       .trap_pc(irq_in_if ? pc : ir_pc),
       .trap_tval(irq_in_if ? 32'd0 : ex_tval),
       .mret((state == S_EX) && sys_mret && !ex_trap),
-      .mip_i(32'd0),
+      .mip_i(mip_i),
       .instret_inc(state == S_WB),
       .mtvec_o(csr_mtvec),
       .mepc_o(csr_mepc),

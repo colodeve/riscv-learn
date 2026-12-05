@@ -113,7 +113,10 @@ module csr (
   assign rdata = rdata_r;
 
   // ---------------- 中断汇总 ----------------
-  wire [31:0] irq_src = mie & mip_i & {31'd0, mstatus[3]};
+  // 注意：这里必须是"mstatus.MIE 为 1 时才放行"，不能写成
+  //   mie & mip_i & {31'd0, mstatus[3]}
+  // 那是按位与，等于 & 常量 1，只会保留 bit0（MTIE 在 bit7，永远被清掉）。
+  wire [31:0] irq_src = mstatus[3] ? (mie & mip_i) : 32'd0;
   assign irq_o       = |irq_src;
   // 优先级：MEI(11) > MSI(3) > MTI(7)
   assign irq_cause_o = irq_src[11] ? 4'd11 : irq_src[3] ? 4'd3 : 4'd7;

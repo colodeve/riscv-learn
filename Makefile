@@ -11,10 +11,11 @@ CORE_SRCS := $(SRC)/32bit_alu.v $(SRC)/control.v $(SRC)/alu_decoder.v \
              $(SRC)/ram.v $(SRC)/regfile.v \
              $(SRC)/rom.v $(SRC)/rv32i_core.v $(SRC)/rv32i_single.v
 
-SOC_SRCS := $(CORE_SRCS) $(SRC)/rv32i_pipe.v $(SRC)/mmio.v $(SRC)/soc_top.v \
+SOC_SRCS := $(CORE_SRCS) $(SRC)/rv32i_pipe.v $(SRC)/mmio.v $(SRC)/clint.v \
+            $(SRC)/soc_top.v \
             $(wildcard $(SRC)/periph/*.v)
 
-.PHONY: all core run decodetest memtest regfile regress regress-pipe compare soc soc-pipe asm gui diagrams interactive netlist nemucompat veri-build check clean
+.PHONY: all core run decodetest memtest regfile regress regress-pipe compare soc soc-pipe asm gui diagrams interactive netlist nemucompat veri-build elf2hex elf2hex-selftest elf-demo check clean
 
 all: core
 
@@ -106,6 +107,37 @@ apps/nemu_compat.hex: apps/nemu_compat.S tools/rvas.py
 
 # ------------------------- 全部测试 -------------------------
 check: run memtest decodetest regfile regress soc nemucompat
+
+# ------------------------- ELF -> hex -------------------------
+# 用法：make elf2hex ELF=path/to/img.elf [HEXOUT=build/img.hex] [BASE=0x80000000]
+## AM / xv6 的 ELF 镜像转成 $readmemh 可加载的 hex
+elf2hex:
+	@test -n "$(ELF)" || (echo "用法: make elf2hex ELF=img.elf [HEXOUT=out.hex] [BASE=0x80000000]"; exit 1)
+	python3 tools/elf2hex.py $(ELF) -o $(if $(HEXOUT),$(HEXOUT),$(basename $(ELF)).hex) $(if $(BASE),--base $(BASE),)
+
+## elf2hex 自检（不需要 RISC-V 工具链）
+elf2hex-selftest:
+	python3 tools/elf2hex.py --selftest
+
+# ------------------------- ELF 端到端演示 -------------------------
+# 需要 riscv64-elf-gcc（Arch: riscv64-elf-gcc）。程序链接在 0x8000_0000，
+# 编译 -> elf2hex -> 在 MEM_BASE=0x8000_0000 的 SoC 上跑，检查串口与 .bss
+RVCC   ?= riscv64-elf-gcc
+RVFLAGS = -march=rv32im -mabi=ilp32 -nostdlib -ffreestanding -O2
+ELF_DIR := apps/elf_demo
+
+$(ELF_DIR)/hello.elf: $(ELF_DIR)/start.S $(ELF_DIR)/hello.c $(ELF_DIR)/link.ld
+	$(RVCC) $(RVFLAGS) -T $(ELF_DIR)/link.ld -o $@ $(ELF_DIR)/start.S $(ELF_DIR)/hello.c
+
+## ELF 端到端：链接 -> elf2hex -> 仿真（检查串口输出与内存结果）
+elf-demo: $(SIM)/elf_test.vvp
+	$(VVP) $(SIM)/elf_test.vvp +hex=$(ELF_DIR)/hello.hex
+
+$(SIM)/elf_test.vvp: $(SOC_SRCS) $(SIM)/tb_elf.v $(ELF_DIR)/hello.hex
+	$(IVERILOG) $(IVFLAGS) -o $@ -s tb_elf $(SOC_SRCS) $(SIM)/tb_elf.v
+
+$(ELF_DIR)/hello.hex: $(ELF_DIR)/hello.elf tools/elf2hex.py
+	python3 tools/elf2hex.py $< -o $@ --base 0x80000000
 
 # ------------------------- 工具 / GUI -------------------------
 asm:
