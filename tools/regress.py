@@ -20,7 +20,14 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TESTS = ROOT / "apps" / "tests"
 BUILD = ROOT / "build" / "regress"
-VVP = BUILD / "regress.vvp"          # 由 --pipe 切换
+VVP = BUILD / "regress.vvp"          # iverilog 后端（--iverilog 时使用）
+
+# Verilator 后端：RTL 编成 C++ 可执行文件，单个程序约 3ms（iverilog 约 50ms）
+VERI_OUT = ROOT / "build" / "veri"
+VERI_BIN = {False: VERI_OUT / "obj_mc" / "regress_mc",
+            True: VERI_OUT / "obj_pipe" / "regress_pipe"}
+SIM = "verilator"                    # --iverilog 可切回 iverilog
+_BUILT = set()
 
 
 def sh(cmd, **kw):
@@ -32,6 +39,21 @@ def soc_sources():
 
 
 def build_sim(pipe=False):
+    """准备仿真后端。Verilator 一次编两个核，之后复用。"""
+    if SIM == "verilator":
+        if pipe in _BUILT:
+            return
+        if all(b.exists() for b in VERI_BIN.values()):
+            _BUILT.update({False, True})
+            return
+        r = sh(["make", "-s", "veri-build"], cwd=str(ROOT))
+        if r.returncode != 0:
+            print("Verilator 构建失败（可用 --iverilog 回退）：")
+            print(r.stdout + r.stderr)
+            sys.exit(1)
+        _BUILT.update({False, True})
+        return
+
     BUILD.mkdir(parents=True, exist_ok=True)
     cmd = ["iverilog", "-g2012", "-o", str(VVP), "-s", "tb_regress"]
     if pipe:
@@ -43,6 +65,15 @@ def build_sim(pipe=False):
         print("\n".join(cmd))
         print(r.stdout + r.stderr)
         sys.exit(1)
+
+
+def run_hex(hexf, pipe=False):
+    """跑一个 hex，返回 (stdout+stderr)。两个后端命令行参数一致。"""
+    if SIM == "verilator":
+        r = sh([str(VERI_BIN[pipe]), f"+hex={hexf}"], cwd=str(ROOT))
+    else:
+        r = sh(["vvp", str(VVP), f"+hex={hexf}"], cwd=str(ROOT))
+    return r.stdout + r.stderr
 
 
 def assemble(src, hexf):
@@ -82,9 +113,8 @@ def parse_expected(src):
     return expected
 
 
-def run_sim(hexf, vvp=None):
-    r = sh(["vvp", str(vvp or VVP), f"+hex={hexf}"], cwd=str(ROOT))
-    out = r.stdout + r.stderr
+def run_sim(hexf, pipe=False):
+    out = run_hex(hexf, pipe)
     regs, mems, halted, cycles, instrs = {}, {}, False, 0, 0
     for line in out.splitlines():
         m = re.match(r"HALT pc=(\S+) cycles=(\d+)", line)
@@ -109,13 +139,13 @@ def run_sim(hexf, vvp=None):
     return regs, mems, (cycles, instrs), out
 
 
-def check_one(src, verbose):
+def check_one(src, verbose, args_pipe=False):
     name = src.stem
     hexf = BUILD / f"{name}.hex"
     labels = assemble(src, hexf)
     expected = parse_expected(src)
 
-    regs, mems, stat, raw = run_sim(hexf)
+    regs, mems, stat, raw = run_sim(hexf, args_pipe)
     cycles, _ = stat
     if regs is None:
         print(f"[{name}] FAIL 超时/未 halt")
@@ -155,18 +185,8 @@ def check_one(src, verbose):
 
 def compare(srcs):
     """同一批程序分别跑多周期核与五级流水线核，输出 CPI 对比表。"""
-    BUILD.mkdir(parents=True, exist_ok=True)
-    mc_vvp, pipe_vvp = BUILD / "regress.vvp", BUILD / "regress_pipe.vvp"
-
-    for vvp, pipe in ((mc_vvp, False), (pipe_vvp, True)):
-        cmd = ["iverilog", "-g2012", "-o", str(vvp), "-s", "tb_regress"]
-        if pipe:
-            cmd += ["-Ptb_regress.USE_PIPE=1"]
-        cmd += [*soc_sources(), str(ROOT / "sim" / "tb_regress.v")]
-        r = sh(cmd)
-        if r.returncode != 0:
-            print(r.stdout + r.stderr)
-            sys.exit(1)
+    build_sim(False)
+    build_sim(True)
 
     print(f"{'程序':<10}{'退休指令':>8}{'多周期':>9}{'CPI':>7}{'流水线':>9}{'CPI':>7}{'加速':>8}")
     print("-" * 74)
@@ -174,8 +194,8 @@ def compare(srcs):
     for src in srcs:
         hexf = BUILD / f"{src.stem}.hex"
         assemble(src, hexf)
-        _, _, mc_stat, _ = run_sim(hexf, mc_vvp)
-        _, _, pp_stat, _ = run_sim(hexf, pipe_vvp)
+        _, _, mc_stat, _ = run_sim(hexf, False)
+        _, _, pp_stat, _ = run_sim(hexf, True)
         mc_cyc, mc_i = mc_stat
         pp_cyc, pp_i = pp_stat
         instrs = mc_i
@@ -198,7 +218,13 @@ def main():
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("--pipe", action="store_true", help="用五级流水线核 (rv32i_pipe) 跑")
     ap.add_argument("--compare", action="store_true", help="多周期 vs 五级流水线 CPI 对比")
+    ap.add_argument("--iverilog", action="store_true",
+                    help="用 iverilog 后端（默认 Verilator，快 15x 以上）")
     args = ap.parse_args()
+
+    global SIM
+    if args.iverilog:
+        SIM = "iverilog"
 
     srcs = sorted(TESTS.glob("*.S"))
     if args.names:
@@ -212,14 +238,14 @@ def main():
         return
 
     global VVP
-    if args.pipe:
+    if args.pipe and SIM == "iverilog":
         VVP = BUILD / "regress_pipe.vvp"
     build_sim(args.pipe)
 
     total_ok = total = 0
     bad = []
     for src in srcs:
-        ok, n, fails = check_one(src, args.verbose)
+        ok, n, fails = check_one(src, args.verbose, args.pipe)
         total_ok += ok
         total += n
         if fails or ok != n:

@@ -8,7 +8,7 @@ module dmem #(
     input  wire [ 2:0] funct3,      // 区分 lb/lh/lw/sb/sh/sw
     input  wire [31:0] addr,
     input  wire [31:0] store_data,  // 来自 rs2
-    output reg  [31:0] load_data,   // 送写回
+    output wire [31:0] load_data,   // 送写回
     input  wire [31:0] dbg_addr,    // 调试观察地址（输入）
     output wire [31:0] dbg_data     // 调试观察数据（输出）
 );
@@ -44,32 +44,27 @@ module dmem #(
   end
 
   // ---- 读（组合） ----
-  always @* begin
-    case (funct3)
-      3'b000: begin  // lb (Load Byte, 符号扩展)
-        case (addr[1:0])
-          2'd0: load_data = {{24{mem[idx][7]}}, mem[idx][7:0]};
-          2'd1: load_data = {{24{mem[idx][15]}}, mem[idx][15:8]};
-          2'd2: load_data = {{24{mem[idx][23]}}, mem[idx][23:16]};
-          2'd3: load_data = {{24{mem[idx][31]}}, mem[idx][31:24]};
-        endcase
-      end
-      3'b100: begin  // lbu (Load Byte Unsigned, 零扩展) —— 已修复Bug
-        case (addr[1:0])
-          2'd0: load_data = {24'b0, mem[idx][7:0]};
-          2'd1: load_data = {24'b0, mem[idx][15:8]};
-          2'd2: load_data = {24'b0, mem[idx][23:16]};
-          2'd3: load_data = {24'b0, mem[idx][31:24]};
-        endcase
-      end
-      3'b001: begin  // lh (Load Halfword, 符号扩展)
-        load_data = addr[1] ? {{16{mem[idx][31]}}, mem[idx][31:16]}
-                            : {{16{mem[idx][15]}}, mem[idx][15:0]};
-      end
-      3'b101: begin  // lhu (Load Halfword Unsigned, 零扩展)
-        load_data = addr[1] ? {16'b0, mem[idx][31:16]} : {16'b0, mem[idx][15:0]};
-      end
-      default: load_data = mem[idx];  // lw (Load Word)
-    endcase
-  end
+  // 先按字取出 word，再按 funct3 / addr[1:0] 裁剪。
+  // 这样敏感表只有 word / funct3 / addr，而不是整个 mem 数组：
+  // iverilog 对 `always @*` 里索引数组会保守地对全部 WORDS 个元素敏感，
+  // 每次写内存都要重算整个读路径，是仿真的主要开销之一。
+  wire [31:0] word = mem[idx];
+
+  assign load_data =
+      (funct3 == 3'b000) ?   // lb
+          (addr[1:0] == 2'd0 ? {{24{word[7]}},  word[7:0]}  :
+           addr[1:0] == 2'd1 ? {{24{word[15]}}, word[15:8]} :
+           addr[1:0] == 2'd2 ? {{24{word[23]}}, word[23:16]} :
+                               {{24{word[31]}}, word[31:24]}) :
+      (funct3 == 3'b100) ?   // lbu
+          (addr[1:0] == 2'd0 ? {24'b0, word[7:0]}  :
+           addr[1:0] == 2'd1 ? {24'b0, word[15:8]} :
+           addr[1:0] == 2'd2 ? {24'b0, word[23:16]} :
+                               {24'b0, word[31:24]}) :
+      (funct3 == 3'b001) ?   // lh
+          (addr[1] ? {{16{word[31]}}, word[31:16]} : {{16{word[15]}}, word[15:0]}) :
+      (funct3 == 3'b101) ?   // lhu
+          (addr[1] ? {16'b0, word[31:16]} : {16'b0, word[15:0]}) :
+      word;                  // lw
+
 endmodule

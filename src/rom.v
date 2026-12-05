@@ -14,13 +14,11 @@ module imem #(
   initial begin
     // 未填充的单元默认为 nop (addi x0, x0, 0)，波形上不会出现 X
     for (i = 0; i < WORDS; i = i + 1) mem[i] = 32'h0000_0013;
-`ifdef VERILATOR
-    // 注：Verilator 不跑 plusargs，直接按参数路径加载；运行目录须能解析该相对路径
-    $readmemh(INIT_FILE, mem);
-`elsif YOSYS
+`ifdef YOSYS
+    // 综合时按参数路径转换成 ROM 初值
     $readmemh(INIT_FILE, mem);
 `else
-    // iverilog：可用 +hex=<path> 覆盖 INIT_FILE
+    // 仿真器都支持 +hex=<path> 覆盖 INIT_FILE
     if (!$value$plusargs("hex=%s", hex_path)) hex_path = INIT_FILE;
     $readmemh(hex_path, mem);
 `endif

@@ -60,6 +60,7 @@ module rv32i_pipe #(
   reg memwb_reg_write;
   reg [31:0] pc;
   reg        halt;
+  reg        halt_pending;   // EX 已判定终止，正在排空流水线（还没真正停）
   reg [31:0] instret;
 
   // ctrl 打包顺序（高位在前）
@@ -341,6 +342,7 @@ module rv32i_pipe #(
     if (!rst_n) begin
       pc <= RESET_PC;
       halt <= 1'b0;
+      halt_pending <= 1'b0;
       instret <= 32'd0;
       ifid_valid <= 1'b0;
       ifid_ir <= 32'd0;
@@ -418,7 +420,8 @@ module rv32i_pipe #(
       end
 
       // ---------- IF/ID ----------
-      if (flush) begin
+      // 排空期间（halt_pending）只清空、不再填入新指令
+      if (flush || halt_pending) begin
         ifid_valid <= 1'b0;
       end else if (!stall) begin
         ifid_valid <= 1'b1;
@@ -427,13 +430,16 @@ module rv32i_pipe #(
       end
 
       // ---------- PC ----------
-      if (!stall) pc <= pc_next;
+      if (!stall && !halt_pending) pc <= pc_next;
 
       if (memwb_valid) instret <= instret + 32'd1;
 
       // ---------- 停机判断 ----------
-      // ecall / ebreak（mtvec==0）在 EX 拍触发停机
-      if (ex_halt_req) halt <= 1'b1;
+      // ecall / ebreak（mtvec==0）在 EX 拍发起停机：
+      // 先置 halt_pending 停止取指，等 EX/MEM 与 MEM/WB 都排空（老指令都写回）
+      // 之后再拉 halt，避免把还在流水线里的指令冻结掉。
+      if (ex_halt_req) halt_pending <= 1'b1;
+      if (halt_pending && !exmem_valid && !memwb_valid) halt <= 1'b1;
     end
   end
 

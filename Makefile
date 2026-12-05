@@ -14,7 +14,7 @@ CORE_SRCS := $(SRC)/32bit_alu.v $(SRC)/control.v $(SRC)/alu_decoder.v \
 SOC_SRCS := $(CORE_SRCS) $(SRC)/rv32i_pipe.v $(SRC)/mmio.v $(SRC)/soc_top.v \
             $(wildcard $(SRC)/periph/*.v)
 
-.PHONY: all core run decodetest memtest regfile regress regress-pipe compare soc soc-pipe asm gui diagrams interactive netlist nemucompat check clean
+.PHONY: all core run decodetest memtest regfile regress regress-pipe compare soc soc-pipe asm gui diagrams interactive netlist nemucompat veri-build check clean
 
 all: core
 
@@ -60,6 +60,26 @@ $(SIM)/soc.vvp: $(SOC_SRCS) $(SIM)/tb_soc.v apps/demo.hex
 soc-pipe:
 	$(IVERILOG) $(IVFLAGS) -o $(SIM)/soc_pipe.vvp -s tb_soc -Ptb_soc.USE_PIPE=1 $(SOC_SRCS) $(SIM)/tb_soc.v
 	$(VVP) $(SIM)/soc_pipe.vvp
+
+# ------------------------- Verilator 快速回归 -------------------------
+# 把 RTL 编成 C++ 可执行文件，单个程序从 ~50ms 降到 ~3ms（约 15~20x）
+VERI_OUT   := build/veri
+VERI_FLAGS := --cc --exe --build -j 0 -O3 -Wno-fatal -Wno-WIDTH \
+              -Wno-UNUSEDSIGNAL -Wno-PINMISSING -Wno-CASEINCOMPLETE
+VERI_SRCS  := $(wildcard $(SRC)/*.v) $(wildcard $(SRC)/periph/*.v) \
+              sim/veri/tb_top.v sim/veri/main.cpp
+VERI_BINS  := $(VERI_OUT)/obj_mc/regress_mc $(VERI_OUT)/obj_pipe/regress_pipe
+
+## 编译两个核的 Verilator 回归可执行文件
+veri-build: $(VERI_BINS)
+
+$(VERI_OUT)/obj_mc/regress_mc: $(VERI_SRCS)
+	verilator $(VERI_FLAGS) --top-module tb_top -GMEM_BASE=0 -GMEM_WORDS=1024 \
+	  -GCORE_PIPE=0 --Mdir $(VERI_OUT)/obj_mc -o regress_mc $(VERI_SRCS)
+
+$(VERI_OUT)/obj_pipe/regress_pipe: $(VERI_SRCS)
+	verilator $(VERI_FLAGS) --top-module tb_top -GMEM_BASE=0 -GMEM_WORDS=1024 \
+	  -GCORE_PIPE=1 --Mdir $(VERI_OUT)/obj_pipe -o regress_pipe $(VERI_SRCS)
 
 # ------------------------- 多程序回归 -------------------------
 regress:
