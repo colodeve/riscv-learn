@@ -59,6 +59,15 @@ module mmio (
                    A_FRAME   = 8'h24;
 
   reg [7:0] reg_idx;    // 归一化后的寄存器编号
+
+  // ---------------- UART 发送 FIFO ----------------
+  // AM / RT-Thread 的 putch() 写完就走，不等 tx_busy，
+  // 所以必须在这里缓冲，否则连续输出会丢字符。
+  localparam TXQ_DEPTH = 16;
+  reg [7:0] txq[0:TXQ_DEPTH-1];
+  reg [4:0] txq_wr, txq_rd;                       // 5 位：最高位用于判满
+  wire txq_empty = (txq_wr == txq_rd);
+  wire txq_full  = (txq_wr[4] != txq_rd[4]) && (txq_wr[3:0] == txq_rd[3:0]);
   always @* begin
     if (addr[31:16] == 16'ha000) begin
       // NEMU/AM 别名窗口
@@ -92,17 +101,16 @@ module mmio (
       seg_lo       <= 32'd0;
       seg_hi       <= 32'd0;
       vga_pattern  <= 1'b0;
-      uart_tx_start <= 1'b0;
       uart_tx_data  <= 8'd0;
+      txq_wr        <= 5'd0;
     end else begin
-      // 默认只脉冲一拍
-      uart_tx_start <= 1'b0;
-
       if (mmio_we) begin
         case (reg_idx)
           A_UART: begin
-            uart_tx_data  <= wdata[7:0];
-            uart_tx_start <= 1'b1;
+            if (!txq_full) begin
+              txq[txq_wr[3:0]] <= wdata[7:0];
+              txq_wr           <= txq_wr + 5'd1;
+            end
           end
           A_LED:    led         <= wdata[15:0];
           A_SEG_LO: seg_lo      <= wdata;
@@ -110,6 +118,21 @@ module mmio (
           A_VGA:    vga_pattern <= wdata[0];
           default: ;
         endcase
+      end
+    end
+  end
+
+  // ---------------- UART 发送：从 FIFO 取字节交给 uart 模块 ----------------
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      uart_tx_start <= 1'b0;
+      txq_rd        <= 5'd0;
+    end else begin
+      uart_tx_start <= 1'b0;
+      if (!txq_empty && !uart_tx_busy && !uart_tx_start) begin
+        uart_tx_data  <= txq[txq_rd[3:0]];
+        txq_rd        <= txq_rd + 5'd1;
+        uart_tx_start <= 1'b1;
       end
     end
   end

@@ -50,6 +50,8 @@ def parse_elf32(blob: bytes, verbose=False):
          p_memsz, p_flags, p_align) = struct.unpack_from("<IIIIIIII", blob, off)
         if p_type != PT_LOAD:
             continue
+        if p_memsz == 0:        # 链接器可能生成空的 PT_LOAD（PHDR 占位），跳过
+            continue
         data = blob[p_offset:p_offset + p_filesz]
         # .bss：memsz > filesz，多出来的部分补 0
         data = data + b"\x00" * (p_memsz - p_filesz)

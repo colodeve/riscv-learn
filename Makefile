@@ -15,7 +15,7 @@ SOC_SRCS := $(CORE_SRCS) $(SRC)/rv32i_pipe.v $(SRC)/mmio.v $(SRC)/clint.v \
             $(SRC)/soc_top.v \
             $(wildcard $(SRC)/periph/*.v)
 
-.PHONY: all core run decodetest memtest regfile regress regress-pipe compare soc soc-pipe asm gui diagrams interactive netlist nemucompat veri-build elf2hex elf2hex-selftest elf-demo check clean
+.PHONY: all core run decodetest memtest regfile regress regress-pipe compare soc soc-pipe asm gui diagrams interactive netlist nemucompat veri-build elf2hex elf2hex-selftest elf-demo am-hello check clean
 
 all: core
 
@@ -104,6 +104,26 @@ $(SIM)/nemu_compat.vvp: $(SOC_SRCS) $(SIM)/tb_nemu_compat.v apps/nemu_compat.hex
 
 apps/nemu_compat.hex: apps/nemu_compat.S tools/rvas.py
 	python3 tools/rvas.py $< -o $@
+
+# ------------------------- AM / RT-Thread -------------------------
+# 依赖外部 ysyx-workbench 的 abstract-machine（可覆盖 AM_HOME）
+AM_HOME   ?= $(HOME)/PROJECT/ysyx-workbench/ics/abstract-machine
+AM_APPS   ?= $(AM_HOME)/../am-kernels
+AM_APP    ?= kernels/hello
+AM_CROSS  ?= riscv64-elf-
+AM_COMPAT := $(CURDIR)/sim/am_compat/include
+
+## M0：用 AM 编译 hello 并在本核上运行（终端应打印 Hello, AbstractMachine!）
+am-hello: $(SIM)/am_test.vvp
+	CFLAGS="-I$(AM_COMPAT)" $(MAKE) -C $(AM_APPS)/$(AM_APP) \
+	    ARCH=riscv32-nemu CROSS_COMPILE=$(AM_CROSS)
+	python3 tools/elf2hex.py \
+	    $(AM_APPS)/$(AM_APP)/build/$(notdir $(AM_APP))-riscv32-nemu.elf \
+	    -o build/am_$(notdir $(AM_APP)).hex --base 0x80000000
+	$(VVP) $(SIM)/am_test.vvp +hex=build/am_$(notdir $(AM_APP)).hex
+
+$(SIM)/am_test.vvp: $(SOC_SRCS) $(SIM)/tb_am.v
+	$(IVERILOG) $(IVFLAGS) -o $@ -s tb_am $(SOC_SRCS) $(SIM)/tb_am.v
 
 # ------------------------- 全部测试 -------------------------
 check: run memtest decodetest regfile regress soc nemucompat

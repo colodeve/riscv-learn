@@ -13,7 +13,8 @@ module soc_top #(
     parameter [31:0] MEM_BASE  = 32'h0000_0000,
     parameter        MEM_WORDS = 4096,         // 16KB 默认（约 4K 条指令）
     parameter        INIT_FILE = "apps/demo.hex",
-    parameter        CORE_PIPE = 0        // 0 = 多周期 rv32i_core, 1 = 五级流水 rv32i_pipe
+    parameter        CORE_PIPE = 0,       // 0 = 多周期 rv32i_core, 1 = 五级流水 rv32i_pipe
+    parameter        UART_CLK_PER_BIT = 16   // nvboard 采样率；仿真可设 1 提速
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -193,7 +194,9 @@ module soc_top #(
   assign led = led_o;
 
   // ---------------- 外设 ----------------
-  uart u_uart (
+  uart #(
+      .CLK_PER_BIT(UART_CLK_PER_BIT)
+  ) u_uart (
       .clk(clk),
       .rst_n(rst_n),
       .tx_start(uart_tx_start),
