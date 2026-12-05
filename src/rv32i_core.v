@@ -1,4 +1,4 @@
-`timescale 1ns/1ps
+`timescale 1ns / 1ps
 // RV32I 多周期数据通路（IF / ID / EX / MEM / WB）+ 机器模式 CSR。
 //
 // 与单周期版本对外接口保持一致（只多了 dmem_ready），语义完全相同：
@@ -25,36 +25,31 @@ module rv32i_core (
     output wire        dmem_re,
     output wire [ 2:0] dmem_f3,
     input  wire [31:0] dmem_rdata,
-    input  wire        dmem_ready,   // 慢速外设可拉低，让 MEM 状态等待
+    input  wire        dmem_ready,    // 慢速外设可拉低，让 MEM 状态等待
     // 调试
     output wire [31:0] pc_out,
     output wire        halt_out,
-    output wire [31:0] instret_o,   // 已退休指令数（性能计数）
+    output wire [31:0] instret_o,     // 已退休指令数（性能计数）
     input  wire [ 4:0] dbg_reg_addr,
     output wire [31:0] dbg_reg_data
 );
-  localparam [2:0] S_IF   = 3'd0,
-                   S_ID   = 3'd1,
-                   S_EX   = 3'd2,
-                   S_MEM  = 3'd3,
-                   S_WB   = 3'd4,
-                   S_HALT = 3'd5;
+  localparam [2:0] S_IF = 3'd0, S_ID = 3'd1, S_EX = 3'd2, S_MEM = 3'd3, S_WB = 3'd4, S_HALT = 3'd5;
 
-  reg [2:0]  state;
+  reg [2:0] state;
   reg [31:0] pc, ir, ir_pc;
-  reg [31:0] a_reg, b_reg;      // ID 锁存的源操作数
-  reg [31:0] alu_out, mdr;      // EX / MEM 锁存的结果
-  reg [31:0] pc_next;
-  reg [31:0] csr_old;           // EX 读到的 CSR 旧值，WB 写回 rd
-  reg        halt;
-  reg [31:0] instret;
+  reg [31:0] a_reg, b_reg;  // ID 锁存的源操作数
+  reg [31:0] alu_out, mdr;  // EX / MEM 锁存的结果
+  reg  [31:0] pc_next;
+  reg  [31:0] csr_old;  // EX 读到的 CSR 旧值，WB 写回 rd
+  reg         halt;
+  reg  [31:0] instret;
 
   // ---------------- 译码（对当前 IR）----------------
-  wire [6:0] opcode = ir[6:0];
-  wire [4:0] rs1    = ir[19:15];
-  wire [4:0] rs2    = ir[24:20];
-  wire [4:0] rd     = ir[11:7];
-  wire [2:0] funct3 = ir[14:12];
+  wire [ 6:0] opcode = ir[6:0];
+  wire [ 4:0] rs1 = ir[19:15];
+  wire [ 4:0] rs2 = ir[24:20];
+  wire [ 4:0] rd = ir[11:7];
+  wire [ 2:0] funct3 = ir[14:12];
 
   wire [31:0] imm;
   imm_gen u_imm (
@@ -62,10 +57,10 @@ module rv32i_core (
       .imm  (imm)
   );
 
-  wire       reg_write, mem_write, mem_to_reg, wb_pc4, alu_src_imm;
-  wire       branch, jal, jalr, legal;
+  wire reg_write, mem_write, mem_to_reg, wb_pc4, alu_src_imm;
+  wire branch, jal, jalr, legal;
   wire [1:0] alu_src_a, alu_op_raw;
-  wire [3:0] alu_op;
+  wire [4:0] alu_op;
 
   control u_ctl (
       .opcode(opcode),
@@ -111,8 +106,7 @@ module rv32i_core (
   // ---------------- ALU ----------------
   wire [31:0] alu_a, alu_b, alu_result;
 
-  assign alu_a = (alu_src_a == 2'd1) ? ir_pc :
-                 (alu_src_a == 2'd2) ? 32'd0  : a_reg;
+  assign alu_a = (alu_src_a == 2'd1) ? ir_pc : (alu_src_a == 2'd2) ? 32'd0 : a_reg;
   assign alu_b = alu_src_imm ? imm : b_reg;
 
   alu32 u_alu (
@@ -129,10 +123,15 @@ module rv32i_core (
   // ---------------- 分支 / 跳转目标 ----------------
   wire branch_cond = (funct3 == 3'b000) ? (a_reg == b_reg) :
                      (funct3 == 3'b001) ? (a_reg != b_reg) :
-                     (funct3 == 3'b100) ? ($signed(a_reg) <  $signed(b_reg)) :
-                     (funct3 == 3'b101) ? ($signed(a_reg) >= $signed(b_reg)) :
-                     (funct3 == 3'b110) ? (a_reg <  b_reg) :
-                     (funct3 == 3'b111) ? (a_reg >= b_reg) : 1'b0;
+                     (funct3 == 3'b100) ? ($signed(
+      a_reg
+  ) < $signed(
+      b_reg
+  )) : (funct3 == 3'b101) ? ($signed(
+      a_reg
+  ) >= $signed(
+      b_reg
+  )) : (funct3 == 3'b110) ? (a_reg < b_reg) : (funct3 == 3'b111) ? (a_reg >= b_reg) : 1'b0;
 
   wire [31:0] pc_plus4 = ir_pc + 32'd4;
   wire [31:0] pc_target = jalr ? (a_reg + imm) & ~32'd1
@@ -140,10 +139,10 @@ module rv32i_core (
                                                                 : pc_plus4;
 
   // ---------------- SYSTEM / CSR ----------------
-  wire        sys_csr_en, sys_csr_imm, sys_ecall, sys_ebreak, sys_mret, sys_wfi, sys_illegal;
+  wire sys_csr_en, sys_csr_imm, sys_ecall, sys_ebreak, sys_mret, sys_wfi, sys_illegal;
   wire [11:0] sys_csr_addr;
-  wire [1:0]  sys_csr_op;
-  wire [4:0]  sys_csr_uimm;
+  wire [ 1:0] sys_csr_op;
+  wire [ 4:0] sys_csr_uimm;
 
   sys_dec u_sys (
       .instr(ir),
@@ -161,38 +160,41 @@ module rv32i_core (
   );
 
   wire [31:0] csr_rdata, csr_mtvec, csr_mepc, csr_mstatus;
-  wire        csr_exists, csr_writable, csr_irq;
-  wire [3:0]  csr_irq_cause;
+  wire csr_exists, csr_writable, csr_irq;
+  wire [3:0] csr_irq_cause;
 
   // 写意图与非法判定：source 为 0 的 CSRRS/CSRRC 不写，不做只读检查
   wire [31:0] csr_src = sys_csr_imm ? {27'd0, sys_csr_uimm} : a_reg;
-  wire        csr_write_intent = sys_csr_en && (sys_csr_op == 2'b01 || csr_src != 32'd0);
-  wire        csr_bad = sys_csr_en && (!csr_exists || (csr_write_intent && !csr_writable));
+  wire csr_write_intent = sys_csr_en && (sys_csr_op == 2'b01 || csr_src != 32'd0);
+  wire csr_bad = sys_csr_en && (!csr_exists || (csr_write_intent && !csr_writable));
   wire [31:0] csr_wdata = (sys_csr_op == 2'b01) ? csr_src :
                           (sys_csr_op == 2'b10) ? (csr_rdata | csr_src) :
                                                   (csr_rdata & ~csr_src);
 
   // EX 级异常判定
-  wire ex_is_mem     = (opcode == 7'b0000011) || (opcode == 7'b0100011);
+  wire ex_is_mem = (opcode == 7'b0000011) || (opcode == 7'b0100011);
   wire ex_misaligned = ex_is_mem &&
                        ((funct3[1:0] == 2'b01 && alu_result[0]) ||
                         (funct3[1:0] == 2'b10 && alu_result[1:0] != 2'b00));
-  wire ex_illegal    = !legal || sys_illegal || csr_bad;
-  wire ex_exception  = ex_illegal || ex_misaligned || sys_ecall || sys_ebreak;
-  wire trap_enabled  = (csr_mtvec != 32'd0);
-  wire ex_trap       = (state == S_EX) && trap_enabled && ex_exception;
+  wire ex_illegal = !legal || sys_illegal || csr_bad;
+  wire ex_exception = ex_illegal || ex_misaligned || sys_ecall || sys_ebreak;
+  wire trap_enabled = (csr_mtvec != 32'd0);
+  wire ex_trap = (state == S_EX) && trap_enabled && ex_exception;
   wire [3:0] ex_cause = ex_illegal ? 4'd2 :
                         ex_misaligned ? ((opcode == 7'b0100011) ? 4'd6 : 4'd4) :
                         sys_ebreak ? 4'd3 : 4'd11;
   wire [31:0] ex_tval = ex_illegal ? ir : ex_misaligned ? alu_result : 32'd0;
-  wire irq_in_if      = (state == S_IF) && trap_enabled && csr_irq;
+  wire irq_in_if = (state == S_IF) && trap_enabled && csr_irq;
 
   csr u_csr (
-      .clk(clk), .rst_n(rst_n),
+      .clk(clk),
+      .rst_n(rst_n),
       .addr(sys_csr_addr),
       .we(sys_csr_en && !csr_bad && csr_write_intent && (state == S_EX) && !ex_trap),
       .wdata(csr_wdata),
-      .rdata(csr_rdata), .exists(csr_exists), .writable(csr_writable),
+      .rdata(csr_rdata),
+      .exists(csr_exists),
+      .writable(csr_writable),
       .trap(ex_trap || irq_in_if),
       .trap_is_int(irq_in_if),
       .trap_cause(irq_in_if ? csr_irq_cause : ex_cause),
@@ -201,17 +203,18 @@ module rv32i_core (
       .mret((state == S_EX) && sys_mret && !ex_trap),
       .mip_i(32'd0),
       .instret_inc(state == S_WB),
-      .mtvec_o(csr_mtvec), .mepc_o(csr_mepc), .mstatus_o(csr_mstatus),
-      .irq_o(csr_irq), .irq_cause_o(csr_irq_cause)
+      .mtvec_o(csr_mtvec),
+      .mepc_o(csr_mepc),
+      .mstatus_o(csr_mstatus),
+      .irq_o(csr_irq),
+      .irq_cause_o(csr_irq_cause)
   );
 
   // CSR 指令合法时，WB 写回的 rd 值是 CSR 旧值
-  assign csr_wb = (state == S_WB) && sys_csr_en && !csr_bad;
+  assign csr_wb     = (state == S_WB) && sys_csr_en && !csr_bad;
 
   // ---------------- 写回数据 ----------------
-  assign wdata = sys_csr_en ? csr_old :
-                 wb_pc4     ? (ir_pc + 32'd4) :
-                 mem_to_reg ? mdr             : alu_out;
+  assign wdata      = sys_csr_en ? csr_old : wb_pc4 ? (ir_pc + 32'd4) : mem_to_reg ? mdr : alu_out;
 
   // ---------------- 存储器接口 ----------------
   assign imem_addr  = pc;
@@ -269,7 +272,7 @@ module rv32i_core (
             alu_out <= alu_result;
             pc_next <= pc_target;
             if (sys_csr_en && !csr_bad) csr_old <= csr_rdata;
-            state   <= S_MEM;
+            state <= S_MEM;
           end
         end
 
@@ -285,16 +288,15 @@ module rv32i_core (
           instret <= instret + 32'd1;
           // ecall/ebreak 在“提交拍”置停机，保证之前的写回都已完成
           if (opcode == 7'b1110011 && ir == 32'h0000_0073) halt <= 1'b1;
-          state   <= (halt || (opcode == 7'b1110011 && ir == 32'h0000_0073))
-                     ? S_HALT : S_IF;
+          state <= (halt || (opcode == 7'b1110011 && ir == 32'h0000_0073)) ? S_HALT : S_IF;
         end
 
-        default: state <= S_HALT;   // 停机：PC 与状态都冻结
+        default: state <= S_HALT;  // 停机：PC 与状态都冻结
       endcase
     end
   end
 
-  assign pc_out   = pc;
-  assign halt_out  = halt;
+  assign pc_out = pc;
+  assign halt_out = halt;
   assign instret_o = instret;
 endmodule

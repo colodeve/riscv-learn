@@ -28,10 +28,10 @@ digraph core {
 
   subgraph cluster_3 {
     label="③ EX 执行"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
-    alu [label="alu32\n(组合)", fillcolor="#dbe8ff"];
+    alu [label="alu32（组合）\nI：加减/逻辑/移位/比较\nM：mul/mulh/mulhsu/mulhu\ndiv/divu/rem/remu", fillcolor="#dbe8ff"];
     tgt [label="分支/jal 目标\npc+imm / rs1+imm", fillcolor="#dbe8ff"];
     sys [label="sys_dec\nZicsr / ecall / mret\n/ ebreak / wfi", fillcolor="#dbe8ff"];
-    csrn [label="csr 文件\nmstatus/misa/mie/mtvec\nmscratch/mepc/mcause/mtval\nmcycle/minstret", fillcolor="#dbe8ff"];
+    csrn [label="csr 文件\nmstatus/mie/mtvec/mepc\nmcause/mtval/mscratch\nmcycle/minstret\nmisa=0x40001100 (I+M)", fillcolor="#dbe8ff"];
     trap [label="异常/中断判定\nillegal/misaligned\n/ecall/ebreak", shape=diamond, style="filled",
           fillcolor="#ffd6d6", color="#c0392b"];
     alu -> tgt [style=invis];

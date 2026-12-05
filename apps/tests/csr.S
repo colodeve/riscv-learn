@@ -27,7 +27,7 @@
     sltu   x22, x20, x21
     ecall
 
-# EXPECT: x1  == 0x40000100
+# EXPECT: x1  == 0x40001100
 # EXPECT: x2  == 0
 # EXPECT: x3  == 0
 # EXPECT: x5  == 0x12345678

@@ -11,7 +11,7 @@ module tb_decode;
   wire        reg_write, mem_write, mem_to_reg, wb_pc4, alu_src_imm;
   wire        branch, jal, jalr, valid;
   wire [1:0]  alu_src_a, alu_op_raw;
-  wire [3:0]  alu_op;
+  wire [4:0]  alu_op;
   wire [31:0] imm, result;
   wire [31:0] alu_a, alu_b;
   integer     passed;
@@ -62,7 +62,7 @@ module tb_decode;
     input [31:0] ins;
     input [31:0] a;
     input [31:0] b;
-    input [3:0]  e_alu_op;
+    input [4:0]  e_alu_op;
     input [31:0] e_imm;
     input [31:0] e_result;
     input [9:0]  e_ctrl;      // {reg_write,mem_write,mem_to_reg,wb_pc4,alu_src_imm,alu_src_a,branch,jal,jalr}
@@ -103,75 +103,92 @@ module tb_decode;
 
     // ---------------- I 型算术 ----------------
     check({12'hfff, 5'd1, 3'b000, 5'd5, 7'b0010011}, 32'd1, 32'd0,
-          4'b0000, 32'hffffffff, 32'd0, C_ITYPE, 1'b1);                    // addi x5,x1,-1
+          5'b00000, 32'hffffffff, 32'd0, C_ITYPE, 1'b1);                    // addi x5,x1,-1
     check({12'h001, 5'd1, 3'b010, 5'd5, 7'b0010011}, 32'hffffffff, 32'd0,
-          4'b0111, 32'd1, 32'd1, C_ITYPE, 1'b1);                           // slti x5,x1,1
+          5'b00111, 32'd1, 32'd1, C_ITYPE, 1'b1);                           // slti x5,x1,1
     check({12'h001, 5'd1, 3'b011, 5'd5, 7'b0010011}, 32'hffffffff, 32'd0,
-          4'b1001, 32'd1, 32'd0, C_ITYPE, 1'b1);                           // sltiu x5,x1,1
+          5'b01001, 32'd1, 32'd0, C_ITYPE, 1'b1);                           // sltiu x5,x1,1
     check({12'h0ff, 5'd1, 3'b100, 5'd5, 7'b0010011}, 32'h12345678, 32'd0,
-          4'b0100, 32'hff, 32'h12345687, C_ITYPE, 1'b1);                   // xori x5,x1,0xff
+          5'b00100, 32'hff, 32'h12345687, C_ITYPE, 1'b1);                   // xori x5,x1,0xff
     check({12'h123, 5'd1, 3'b110, 5'd5, 7'b0010011}, 32'ha0000000, 32'd0,
-          4'b0011, 32'h123, 32'ha0000123, C_ITYPE, 1'b1);                  // ori
+          5'b00011, 32'h123, 32'ha0000123, C_ITYPE, 1'b1);                  // ori
     check({12'h00f, 5'd1, 3'b111, 5'd5, 7'b0010011}, 32'h000000f3, 32'd0,
-          4'b0010, 32'hf, 32'h3, C_ITYPE, 1'b1);                           // andi
+          5'b00010, 32'hf, 32'h3, C_ITYPE, 1'b1);                           // andi
     check({7'b0000000, 5'd31, 5'd1, 3'b001, 5'd5, 7'b0010011}, 32'd1, 32'd0,
-          4'b0101, 32'd31, 32'h80000000, C_ITYPE, 1'b1);                   // slli x5,x1,31
+          5'b00101, 32'd31, 32'h80000000, C_ITYPE, 1'b1);                   // slli x5,x1,31
     check({7'b0000000, 5'd31, 5'd1, 3'b101, 5'd5, 7'b0010011}, 32'h80000000, 32'd0,
-          4'b0110, 32'd31, 32'd1, C_ITYPE, 1'b1);                          // srli
+          5'b00110, 32'd31, 32'd1, C_ITYPE, 1'b1);                          // srli
     check({7'b0100000, 5'd31, 5'd1, 3'b101, 5'd5, 7'b0010011}, 32'h80000000, 32'd0,
-          4'b1000, 32'd31, 32'hffffffff, C_ITYPE, 1'b1);                   // srai
+          5'b01000, 32'd31, 32'hffffffff, C_ITYPE, 1'b1);                   // srai
 
     // addi 的立即数 bit5=1 时不能被误判成 sub
     check({12'h020, 5'd1, 3'b000, 5'd5, 7'b0010011}, 32'd5, 32'd0,
-          4'b0000, 32'd32, 32'd37, C_ITYPE, 1'b1);                         // addi x5,x1,32
+          5'b00000, 32'd32, 32'd37, C_ITYPE, 1'b1);                         // addi x5,x1,32
 
     // ---------------- R 型 ----------------
     check({7'b0000000, 5'd2, 5'd1, 3'b000, 5'd5, 7'b0110011}, 32'd1, 32'd2,
-          4'b0000, 32'd0, 32'd3, C_RTYPE, 1'b1);                           // add
+          5'b00000, 32'd0, 32'd3, C_RTYPE, 1'b1);                           // add
     check({7'b0100000, 5'd2, 5'd1, 3'b000, 5'd5, 7'b0110011}, 32'd1, 32'd2,
-          4'b0001, 32'd0, 32'hffffffff, C_RTYPE, 1'b1);                    // sub
+          5'b00001, 32'd0, 32'hffffffff, C_RTYPE, 1'b1);                    // sub
     check({7'b0000000, 5'd2, 5'd1, 3'b001, 5'd5, 7'b0110011}, 32'd1, 32'd2,
-          4'b0101, 32'd0, 32'd4, C_RTYPE, 1'b1);                           // sll
+          5'b00101, 32'd0, 32'd4, C_RTYPE, 1'b1);                           // sll
     check({7'b0000000, 5'd2, 5'd1, 3'b010, 5'd5, 7'b0110011}, 32'd1, 32'd2,
-          4'b0111, 32'd0, 32'd1, C_RTYPE, 1'b1);                           // slt
+          5'b00111, 32'd0, 32'd1, C_RTYPE, 1'b1);                           // slt
     check({7'b0000000, 5'd2, 5'd1, 3'b011, 5'd5, 7'b0110011}, 32'd1, 32'd2,
-          4'b1001, 32'd0, 32'd1, C_RTYPE, 1'b1);                           // sltu
+          5'b01001, 32'd0, 32'd1, C_RTYPE, 1'b1);                           // sltu
     check({7'b0000000, 5'd2, 5'd1, 3'b100, 5'd5, 7'b0110011}, 32'd1, 32'd2,
-          4'b0100, 32'd0, 32'd3, C_RTYPE, 1'b1);                           // xor
+          5'b00100, 32'd0, 32'd3, C_RTYPE, 1'b1);                           // xor
     check({7'b0000000, 5'd2, 5'd1, 3'b101, 5'd5, 7'b0110011}, 32'd1, 32'd2,
-          4'b0110, 32'd0, 32'd0, C_RTYPE, 1'b1);                           // srl
+          5'b00110, 32'd0, 32'd0, C_RTYPE, 1'b1);                           // srl
     check({7'b0100000, 5'd2, 5'd1, 3'b101, 5'd5, 7'b0110011}, 32'd1, 32'd2,
-          4'b1000, 32'd0, 32'd0, C_RTYPE, 1'b1);                           // sra
+          5'b01000, 32'd0, 32'd0, C_RTYPE, 1'b1);                           // sra
     check({7'b0000000, 5'd2, 5'd1, 3'b110, 5'd5, 7'b0110011}, 32'd1, 32'd2,
-          4'b0011, 32'd0, 32'd3, C_RTYPE, 1'b1);                           // or
+          5'b00011, 32'd0, 32'd3, C_RTYPE, 1'b1);                           // or
     check({7'b0000000, 5'd2, 5'd1, 3'b111, 5'd5, 7'b0110011}, 32'd1, 32'd2,
-          4'b0010, 32'd0, 32'd0, C_RTYPE, 1'b1);                           // and
+          5'b00010, 32'd0, 32'd0, C_RTYPE, 1'b1);                           // and
 
     // ---------------- load / store ----------------
     check({12'd4, 5'd1, 3'b010, 5'd5, 7'b0000011}, 32'h100, 32'd0,
-          4'b0000, 32'd4, 32'h104, C_LOAD, 1'b1);                          // lw x5,4(x1)
+          5'b00000, 32'd4, 32'h104, C_LOAD, 1'b1);                          // lw x5,4(x1)
     check({7'b0000000, 5'd2, 5'd1, 3'b010, 5'd8, 7'b0100011}, 32'h100, 32'h55,
-          4'b0000, 32'd8, 32'h108, C_STORE, 1'b1);                         // sw x2,8(x1)
+          5'b00000, 32'd8, 32'h108, C_STORE, 1'b1);                         // sw x2,8(x1)
 
     // ---------------- branch ----------------
     check({7'b0000000, 5'd2, 5'd1, 3'b000, 5'd0, 7'b1100011}, 32'd1, 32'd2,
-          4'b0001, 32'd0, 32'hffffffff, C_BRANCH, 1'b1);                   // beq
+          5'b00001, 32'd0, 32'hffffffff, C_BRANCH, 1'b1);                   // beq
     check({7'b0000000, 5'd2, 5'd1, 3'b110, 5'd0, 7'b1100011}, 32'd1, 32'd2,
-          4'b0001, 32'd0, 32'hffffffff, C_BRANCH, 1'b1);                   // bltu
+          5'b00001, 32'd0, 32'hffffffff, C_BRANCH, 1'b1);                   // bltu
 
     // ---------------- jal / jalr / lui / auipc ----------------
     check(32'h004002ef, 32'd0, 32'd0,
-          4'b0000, 32'd4, 32'h80000004, C_JAL, 1'b1);                      // jal x5,4
+          5'b00000, 32'd4, 32'h80000004, C_JAL, 1'b1);                      // jal x5,4
     check({12'd0, 5'd1, 3'b000, 5'd5, 7'b1100111}, 32'h1234, 32'd0,
-          4'b0000, 32'd0, 32'h1234, C_JALR, 1'b1);                         // jalr x5,0(x1)
+          5'b00000, 32'd0, 32'h1234, C_JALR, 1'b1);                         // jalr x5,0(x1)
     check({20'h12345, 5'd5, 7'b0110111}, 32'd0, 32'd0,
-          4'b0000, 32'h12345000, 32'h12345000, C_LUI, 1'b1);               // lui
+          5'b00000, 32'h12345000, 32'h12345000, C_LUI, 1'b1);               // lui
     check({20'h00001, 5'd5, 7'b0010111}, 32'd0, 32'd0,
-          4'b0000, 32'h1000, 32'h80001000, C_AUIPC, 1'b1);                 // auipc
+          5'b00000, 32'h1000, 32'h80001000, C_AUIPC, 1'b1);                 // auipc
+
+    // ---------------- M 扩展乘除 ----------------
+    // mul x5, x1, x2
+    check({7'b0000001, 5'd2, 5'd1, 3'b000, 5'd5, 7'b0110011}, 32'd7, 32'd4294967293,
+          5'b01010, 32'd0, 32'hffff_ffeb, C_RTYPE, 1'b1);
+    // mulhu x5, x1, x2
+    check({7'b0000001, 5'd2, 5'd1, 3'b011, 5'd5, 7'b0110011}, 32'd7, 32'd4294967293,
+          5'b01101, 32'd0, 32'h0000_0006, C_RTYPE, 1'b1);
+    // div x5, x1, x2  (-7 / 2)
+    check({7'b0000001, 5'd2, 5'd1, 3'b100, 5'd5, 7'b0110011}, 32'hfffffff9, 32'd2,
+          5'b01110, 32'd0, 32'hffff_fffd, C_RTYPE, 1'b1);
+    // rem x5, x1, x2  (-7 % 2)
+    check({7'b0000001, 5'd2, 5'd1, 3'b110, 5'd5, 7'b0110011}, 32'hfffffff9, 32'd2,
+          5'b10000, 32'd0, 32'hffff_ffff, C_RTYPE, 1'b1);
+    // remu x5, x1, x2
+    check({7'b0000001, 5'd2, 5'd1, 3'b111, 5'd5, 7'b0110011}, 32'hfffffff9, 32'd2,
+          5'b10001, 32'd0, 32'h0000_0001, C_RTYPE, 1'b1);
 
     // ---------------- system / 非法 ----------------
-    check(32'h00000073, 32'd1, 32'd2, 4'b0000, 32'd0, 32'd3, C_NONE, 1'b1); // ecall
-    check(32'h0000007b, 32'd1, 32'd2, 4'b0000, 32'd0, 32'd3, C_NONE, 1'b0); // 非法 opcode
+    check(32'h00000073, 32'd1, 32'd2, 5'b00000, 32'd0, 32'd3, C_NONE, 1'b1); // ecall
+    check(32'h0000007b, 32'd1, 32'd2, 5'b00000, 32'd0, 32'd3, C_NONE, 1'b0); // 非法 opcode
 
     $display("PASS: %0d decode cases (control + alu_decoder + imm_gen)", passed);
     $finish;

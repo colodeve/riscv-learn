@@ -36,9 +36,9 @@ digraph pipe {
     label="③ EX 执行"; fontsize=11; style="rounded,dashed"; color="#b9cbe0";
     fwd  [label="转发选择\nEX/MEM > MEM/WB", shape=diamond, style="filled",
           fillcolor="#e6f4ea", color="#8fa3bf"];
-    alu  [label="alu32\n(组合)", fillcolor="#dbe8ff"];
+    alu  [label="alu32（组合）\nI: 加减/逻辑/移位/比较\nM: mul/mulh/mulhsu/mulhu\ndiv/divu/rem/remu", fillcolor="#dbe8ff"];
     tgt  [label="分支/jal 目标\npc+imm / rs1+imm", fillcolor="#dbe8ff"];
-    csrn [label="csr 文件\nmstatus misa mie mtvec\nmepc mcause mtval\nmcycle minstret\n读=组合，写在 EX 末提交", fillcolor="#dbe8ff"];
+    csrn [label="csr 文件\nmstatus mie mtvec\nmepc mcause mtval\nmcycle minstret\nmisa=0x40001100 (I+M)", fillcolor="#dbe8ff"];
     exc  [label="异常/中断判定\nillegal/misaligned\n/ecall/ebreak/irq", shape=diamond, style="filled",
           fillcolor="#ffd6d6", color="#c0392b"];
     { rank=same; fwd; alu; tgt; csrn; exc; }
