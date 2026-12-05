@@ -12,7 +12,9 @@
 //   EX  : ALU 结果 -> alu_out；分支/jal/jalr 目标 -> pc_next；CSR 读/写、mret、异常判定
 //   MEM : dmem 读写（等 dmem_ready）
 //   WB  : 写回寄存器（含 CSR 旧值）、更新 PC
-module rv32i_core (
+module rv32i_core #(
+    parameter [31:0] RESET_PC = 32'd0    // 复位后的取指地址（接 EMU/AM 时设为内存基址）
+) (
     input  wire        clk,
     input  wire        rst_n,
     // 取指
@@ -228,7 +230,7 @@ module rv32i_core (
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       state   <= S_IF;
-      pc      <= 32'd0;
+      pc      <= RESET_PC;
       ir      <= 32'd0;
       ir_pc   <= 32'd0;
       a_reg   <= 32'd0;
@@ -286,9 +288,13 @@ module rv32i_core (
         S_WB: begin
           pc      <= pc_next;
           instret <= instret + 32'd1;
-          // ecall/ebreak 在“提交拍”置停机，保证之前的写回都已完成
-          if (opcode == 7'b1110011 && ir == 32'h0000_0073) halt <= 1'b1;
-          state <= (halt || (opcode == 7'b1110011 && ir == 32'h0000_0073)) ? S_HALT : S_IF;
+          // ecall / ebreak 在“提交拍”置停机，保证之前的写回都已完成。
+          // 装了 mtvec 时 ebreak 早在 EX 就陷入，根本到不了这里，
+          // 所以这里对应 mtvec==0 的“终止”语义。
+          if (opcode == 7'b1110011 && (ir == 32'h0000_0073 || ir == 32'h0010_0073)) halt <= 1'b1;
+          state <= (halt || (opcode == 7'b1110011 &&
+                             (ir == 32'h0000_0073 || ir == 32'h0010_0073)))
+                   ? S_HALT : S_IF;
         end
 
         default: state <= S_HALT;  // 停机：PC 与状态都冻结

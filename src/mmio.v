@@ -12,6 +12,12 @@
 //   0x1c R    {22'b0, ps2_break, ps2_valid, ps2_code[7:0]}  读后清 valid
 //   0x20 W    bit0 -> VGA 图案模式
 //   0x24 R    帧计数器（可用于动画/计时）
+//
+// 另支持 NEMU/AM 惯例的 0xa000_0000 别名窗口（低 8 位与上表一一对应），
+// 并把 serial 的 0xa00003f8 / 0xa00003fc 分别映射到 0x08 / 0x0c：
+//   0xa00003f8 W'串口发送字节'  R'{busy, rx_valid}
+//   0xa00003fc R'串口接收字节'  （读后清 rx_valid）
+// 这样 ysyx 的 putch（写 0xa00003f8）不改代码就能用。
 module mmio (
     input  wire        clk,
     input  wire        rst_n,
@@ -52,7 +58,19 @@ module mmio (
                    A_VGA     = 8'h20,
                    A_FRAME   = 8'h24;
 
-  wire [7:0] reg_idx = addr[7:0];
+  reg [7:0] reg_idx;    // 归一化后的寄存器编号
+  always @* begin
+    if (addr[31:16] == 16'ha000) begin
+      // NEMU/AM 别名窗口
+      case (addr[15:0])
+        16'h03f8: reg_idx = A_UART;       // serial: 发送 / 状态
+        16'h03fc: reg_idx = A_UART_RX;    // serial: 接收
+        default:  reg_idx = addr[7:0];    // 其余与本地窗口一一对应
+      endcase
+    end else begin
+      reg_idx = addr[7:0];
+    end
+  end
 
   // ---------------- 读 ----------------
   always @* begin

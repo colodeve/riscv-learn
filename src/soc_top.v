@@ -1,15 +1,19 @@
 `timescale 1ns/1ps
 // 完整 SoC：RV32I 单周期核 + imem + dmem + MMIO + nvboard 全部外设
 //
-// 地址空间
-//   0x0000_0000  指令存储器 imem（MEM_WORDS 个字）
-//   0x0000_0000  数据存储器 dmem（与 imem 独立，哈佛结构）
-//   0x2000_0000  MMIO 寄存器（见 mmio.v）
-//   0x3000_0000  VGA 帧缓冲（640x480，每个字低 8 位 = RGB332）
+// 地址空间（MEM_BASE 可配置，默认 0x0000_0000）
+//   MEM_BASE            指令存储器 imem（MEM_WORDS 个字 = MEM_WORDS*4 字节）
+//   MEM_BASE            数据存储器 dmem（与 imem 独立，哈佛结构）
+//   0x2000_0000         MMIO 寄存器（见 mmio.v，4KB 窗口）
+//   0xa000_0000         MMIO 别名窗口（NEMU/AM 惯例：0xa00003f8 = 串口）
+//   0x3000_0000         VGA 帧缓冲（640x480，每个字低 8 位 = RGB332）
+//
+// 接 NEMU/AM 时把 MEM_BASE 设成 32'h8000_0000，程序即可按 ysyx 默认链接脚本运行。
 module soc_top #(
-    parameter MEM_WORDS = 1024,
-    parameter INIT_FILE = "apps/demo.hex",
-    parameter CORE_PIPE = 0        // 0 = 多周期 rv32i_core, 1 = 五级流水 rv32i_pipe
+    parameter [31:0] MEM_BASE  = 32'h0000_0000,
+    parameter        MEM_WORDS = 4096,         // 16KB 默认（约 4K 条指令）
+    parameter        INIT_FILE = "apps/demo.hex",
+    parameter        CORE_PIPE = 0        // 0 = 多周期 rv32i_core, 1 = 五级流水 rv32i_pipe
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -58,7 +62,7 @@ module soc_top #(
 
   generate
     if (CORE_PIPE) begin : g_pipe
-      rv32i_pipe u_core (
+      rv32i_pipe #(.RESET_PC(MEM_BASE)) u_core (
           .clk(clk), .rst_n(rst_n),
           .imem_addr(imem_addr), .imem_rdata(imem_rdata),
           .dmem_addr(dmem_addr), .dmem_wdata(dmem_wdata),
@@ -70,7 +74,7 @@ module soc_top #(
           .dbg_reg_addr(dbg_reg_addr), .dbg_reg_data(dbg_reg_data)
       );
     end else begin : g_mc
-      rv32i_core u_core (
+      rv32i_core #(.RESET_PC(MEM_BASE)) u_core (
           .clk(clk), .rst_n(rst_n),
           .imem_addr(imem_addr), .imem_rdata(imem_rdata),
           .dmem_addr(dmem_addr), .dmem_wdata(dmem_wdata),
@@ -85,17 +89,26 @@ module soc_top #(
   endgenerate
 
   // ---------------- 地址译码 ----------------
-  wire is_io   = ((dmem_addr & 32'hFFFF_F000) == 32'h2000_0000);
-  wire is_vram = ((dmem_addr & 32'hF000_0000) == 32'h3000_0000);
+  // 存储区相对 MEM_BASE 偏移；MMIO 支持本地 0x2000 窗口和 NEMU 0xa000 别名窗口
+  localparam [31:0] MEM_BYTES = MEM_WORDS * 4;
+  wire [31:0] imem_off = imem_addr - MEM_BASE;
+  wire [31:0] dmem_off = dmem_addr - MEM_BASE;
+  wire imem_hit = (imem_off < MEM_BYTES);
+  wire dmem_hit = (dmem_off < MEM_BYTES);
+  wire is_io    = (dmem_addr[31:16] == 16'h2000) || (dmem_addr[31:16] == 16'ha000);
+  wire is_vram  = ((dmem_addr & 32'hF000_0000) == 32'h3000_0000);
 
   // ---------------- 指令存储器 ----------------
+  wire [31:0] rom_rdata;
   imem #(
       .WORDS(MEM_WORDS),
       .INIT_FILE(INIT_FILE)
   ) u_imem (
-      .pc(imem_addr),
-      .instr(imem_rdata)
+      .pc(imem_off),
+      .instr(rom_rdata)
   );
+  // 越界时返回 nop，避免读到存储器回绕出来的垃圾指令
+  assign imem_rdata = imem_hit ? rom_rdata : 32'h0000_0013;
 
   // ---------------- 数据存储器 ----------------
   wire [31:0] ram_rdata;
@@ -103,12 +116,12 @@ module soc_top #(
       .WORDS(MEM_WORDS)
   ) u_dmem (
       .clk(clk),
-      .mem_write(dmem_we & ~is_io & ~is_vram),
+      .mem_write(dmem_we & dmem_hit & ~is_io & ~is_vram),
       .funct3(dmem_f3),
-      .addr(dmem_addr),
+      .addr(dmem_off),
       .store_data(dmem_wdata),
       .load_data(ram_rdata),
-      .dbg_addr(dbg_dmem_addr),
+      .dbg_addr(dbg_dmem_addr - MEM_BASE),
       .dbg_data(dbg_dmem_data)
   );
 
@@ -213,5 +226,6 @@ module soc_top #(
   // ---------------- 读数据选择 ----------------
   assign dmem_rdata = is_io   ? io_rdata
                     : is_vram ? {24'b0, vram_rdata}
-                              : ram_rdata;
+                    : dmem_hit ? ram_rdata
+                               : 32'b0;
 endmodule

@@ -13,8 +13,10 @@
 // CSR / 陷阱
 //   · CSR 读在 EX 组合完成，写在 EX 时钟沿提交；相邻 csrr 天然读到新值
 //   · 异常在 EX 判定，命中后冲刷 IF/ID 与 ID/EX，并把 EX 指令本身作废（不退休）
-//   · mtvec == 0 视为未安装处理程序：ecall 走旧路径在 MEM/WB 停机
-module rv32i_pipe (
+//   · mtvec == 0 视为未安装处理程序：ecall / ebreak 在 EX 拍直接停机
+module rv32i_pipe #(
+    parameter [31:0] RESET_PC = 32'd0    // 复位后的取指地址（接 EMU/AM 时设为内存基址）
+) (
     input  wire        clk,
     input  wire        rst_n,
     output wire [31:0] imem_addr,
@@ -37,7 +39,7 @@ module rv32i_pipe (
   reg [31:0] ifid_ir, ifid_pc;
 
   reg idex_valid;
-  reg [31:0] idex_pc, idex_a, idex_b, idex_imm, idex_ir;
+  reg [31:0] idex_pc, idex_rs1_data, idex_rs2_data, idex_imm, idex_ir;
   reg [4:0] idex_rs1, idex_rs2, idex_rd;
   reg [ 2:0] idex_f3;
   reg [16:0] idex_ctrl;
@@ -50,13 +52,12 @@ module rv32i_pipe (
   reg [31:0] exmem_alu, exmem_sdata, exmem_pc4;
   reg [4:0] exmem_rd;
   reg [2:0] exmem_f3;
-  reg exmem_reg_write, exmem_mem_write, exmem_mem_to_reg, exmem_wb_pc4, exmem_ecall;
+  reg exmem_reg_write, exmem_mem_write, exmem_mem_to_reg, exmem_wb_pc4;
 
   reg        memwb_valid;
   reg [31:0] memwb_data;
   reg [ 4:0] memwb_rd;
-  reg memwb_reg_write, memwb_ecall;
-
+  reg memwb_reg_write;
   reg [31:0] pc;
   reg        halt;
   reg [31:0] instret;
@@ -178,26 +179,37 @@ module rv32i_pipe (
   wire [31:0] id_rs1_val = (rf_we && (memwb_rd != 5'd0) && (memwb_rd == id_rs1)) ? memwb_data : rf_rs1;
   wire [31:0] id_rs2_val = (rf_we && (memwb_rd != 5'd0) && (memwb_rd == id_rs2)) ? memwb_data : rf_rs2;
 
-  // ================= EX 级：转发 + ALU + 分支 =================
-  wire fwd_a_mem = exmem_valid && exmem_reg_write && !exmem_mem_to_reg &&
-                   (exmem_rd != 5'd0) && (exmem_rd == idex_rs1);
-  wire fwd_a_wb = memwb_valid && memwb_reg_write && (memwb_rd != 5'd0) && (memwb_rd == idex_rs1);
-  wire fwd_b_mem = exmem_valid && exmem_reg_write && !exmem_mem_to_reg &&
-                   (exmem_rd != 5'd0) && (exmem_rd == idex_rs2);
-  wire fwd_b_wb = memwb_valid && memwb_reg_write && (memwb_rd != 5'd0) && (memwb_rd == idex_rs2);
+  // ================= EX 级：转发 -> ALU -> 分支 =================
+  // ---- 1) 转发选择：EX 真正使用的 rs1 / rs2 数值 ----
+  //   优先级：EX/MEM（最近一条的结果）> MEM/WB > ID/EX 锁存的原始值。
+  //   EX/MEM 那条若是 load，数据要到 MEM 末才回来（exmem_alu 只是地址），
+  //   所以要求 !exmem_mem_to_reg；这种情况交给 load_use 停顿解决。
+  wire fwd_rs1_from_exmem = exmem_valid && exmem_reg_write && !exmem_mem_to_reg &&
+                            (exmem_rd != 5'd0) && (exmem_rd == idex_rs1);
+  wire fwd_rs1_from_wb    = memwb_valid && memwb_reg_write &&
+                            (memwb_rd != 5'd0) && (memwb_rd == idex_rs1);
+  wire fwd_rs2_from_exmem = exmem_valid && exmem_reg_write && !exmem_mem_to_reg &&
+                            (exmem_rd != 5'd0) && (exmem_rd == idex_rs2);
+  wire fwd_rs2_from_wb    = memwb_valid && memwb_reg_write &&
+                            (memwb_rd != 5'd0) && (memwb_rd == idex_rs2);
 
-  wire [31:0] ex_a_val = fwd_a_mem ? exmem_alu : fwd_a_wb ? memwb_data : idex_a;
-  wire [31:0] ex_b_val = fwd_b_mem ? exmem_alu : fwd_b_wb ? memwb_data : idex_b;
+  wire [31:0] ex_rs1_val = fwd_rs1_from_exmem ? exmem_alu :
+                           fwd_rs1_from_wb    ? memwb_data : idex_rs1_data;
+  wire [31:0] ex_rs2_val = fwd_rs2_from_exmem ? exmem_alu :
+                           fwd_rs2_from_wb    ? memwb_data : idex_rs2_data;
 
-  wire [31:0] alu_a = (idex_alu_src_a == 2'd1) ? idex_pc :
-                      (idex_alu_src_a == 2'd2) ? 32'd0 : ex_a_val;
-  wire [31:0] alu_b = idex_alu_src_imm ? idex_imm : ex_b_val;
+  // ---- 2) ALU 两个输入口 ----
+  //   alu_lhs: 00 = rs1（转发后）  01 = PC（auipc / jal）  10 = 0（lui）
+  //   alu_rhs: 0  = rs2（转发后）  1  = 立即数
+  wire [31:0] alu_lhs = (idex_alu_src_a == 2'd1) ? idex_pc :
+                        (idex_alu_src_a == 2'd2) ? 32'd0 : ex_rs1_val;
+  wire [31:0] alu_rhs = idex_alu_src_imm ? idex_imm : ex_rs2_val;
 
   wire [31:0] alu_result;
 
   alu32 u_alu (
-      .a(alu_a),
-      .b(alu_b),
+      .a(alu_lhs),
+      .b(alu_rhs),
       .op(idex_alu_op),
       .result(alu_result),
       .zero(),
@@ -206,24 +218,37 @@ module rv32i_pipe (
       .overflow()
   );
 
-  wire ex_cond = (idex_f3 == 3'b000) ? (ex_a_val == ex_b_val) :
-                 (idex_f3 == 3'b001) ? (ex_a_val != ex_b_val) :
-                 (idex_f3 == 3'b100) ? ($signed(
-      ex_a_val
-  ) < $signed(
-      ex_b_val
-  )) : (idex_f3 == 3'b101) ? ($signed(
-      ex_a_val
-  ) >= $signed(
-      ex_b_val
-  )) : (idex_f3 == 3'b110) ?
-      (ex_a_val < ex_b_val) : (idex_f3 == 3'b111) ? (ex_a_val >= ex_b_val) : 1'b0;
+  // ---- 3) 分支条件：六种比较先各自命名，再按 funct3 挑选 ----
+  //   比较吃的是转发后的操作数；分支不用 ALU 结果，只要相等 / 大小关系
+  wire [31:0] cmp_lhs = ex_rs1_val;                       // rs1（转发后）
+  wire [31:0] cmp_rhs = ex_rs2_val;                       // rs2（转发后）
+  wire cmp_eq  = (cmp_lhs == cmp_rhs);                    // beq
+  wire cmp_ne  = (cmp_lhs != cmp_rhs);                    // bne
+  wire cmp_lt  = ($signed(cmp_lhs) <  $signed(cmp_rhs));  // blt  （有符号）
+  wire cmp_ge  = ($signed(cmp_lhs) >= $signed(cmp_rhs));  // bge  （有符号）
+  wire cmp_ltu = (cmp_lhs <  cmp_rhs);                    // bltu （无符号）
+  wire cmp_geu = (cmp_lhs >= cmp_rhs);                    // bgeu （无符号）
 
-  wire [31:0] ex_pc4 = idex_pc + 32'd4;
-  wire ex_take = idex_valid && (idex_jal || idex_jalr || (idex_branch && ex_cond));
-  wire [31:0] ex_target = idex_jalr ? (ex_a_val + idex_imm) & ~32'd1
-                        : (idex_jal || idex_branch) ? (idex_pc + idex_imm)
-                                                   : ex_pc4;
+  reg br_cond_matched;   // 该分支指令条件是否成立（非条件分支时无意义）
+  always @* begin
+    case (idex_f3)
+      3'b000:  br_cond_matched = cmp_eq;    // beq
+      3'b001:  br_cond_matched = cmp_ne;    // bne
+      3'b100:  br_cond_matched = cmp_lt;    // blt
+      3'b101:  br_cond_matched = cmp_ge;    // bge
+      3'b110:  br_cond_matched = cmp_ltu;   // bltu
+      3'b111:  br_cond_matched = cmp_geu;   // bgeu
+      default: br_cond_matched = 1'b0;      // 其余 funct3 不构成条件分支
+    endcase
+  end
+
+  // ---- 4) 是否跳转 + 跳转目标 ----
+  wire [31:0] ex_pc_plus4 = idex_pc + 32'd4;
+  wire ex_jump_req = idex_valid &&
+                     (idex_jal || idex_jalr || (idex_branch && br_cond_matched));
+  wire [31:0] ex_jump_target = idex_jalr                ? ((ex_rs1_val + idex_imm) & ~32'd1)
+                             : (idex_jal || idex_branch) ? (idex_pc + idex_imm)
+                                                         : ex_pc_plus4;
 
   // ================= CSR / 异常 / 中断 =================
   wire ex_sys_csr = idex_sys[0];
@@ -235,7 +260,7 @@ module rv32i_pipe (
   wire csr_exists, csr_writable, csr_irq;
   wire [3:0] csr_irq_cause;
 
-  wire [31:0] ex_csr_src = idex_f3[2] ? {27'd0, idex_uimm} : ex_a_val;
+  wire [31:0] ex_csr_src = idex_f3[2] ? {27'd0, idex_uimm} : ex_rs1_val;
   wire ex_csr_write_intent = ex_sys_csr && (idex_f3[1:0] == 2'b01 || ex_csr_src != 32'd0);
   wire ex_csr_bad = ex_sys_csr && (!csr_exists || (ex_csr_write_intent && !csr_writable));
   wire [31:0] ex_csr_wdata = (idex_f3[1:0] == 2'b01) ? ex_csr_src :
@@ -255,8 +280,13 @@ module rv32i_pipe (
                         ex_ecall      ? 4'd11 : csr_irq_cause;
   wire [31:0] ex_tval = ex_illegal ? idex_ir : ex_misaligned ? alu_result : 32'd0;
 
-  wire [31:0] ex_result = ex_sys_csr ? csr_rdata : alu_result;
+  wire [31:0] ex_wb_data = ex_sys_csr ? csr_rdata : alu_result;
   wire ex_mret_go = idex_valid && ex_mret && !ex_trap;
+
+  // ecall / ebreak 在 mtvec==0（未装处理程序）时表示"终止"：
+  // 必须在 EX 拍就停机并冲刷后面已取进来的指令，否则紧跟其后那条
+  // 会比 ebreak 更早走到 WB、把结果写进寄存器（流水线里 WB 才是提交点）。
+  wire ex_halt_req = idex_valid && (ex_ecall || ex_ebreak) && !trap_enabled;
 
   csr u_csr (
       .clk(clk),
@@ -288,13 +318,13 @@ module rv32i_pipe (
                   ((idex_rd == id_rs1 && (id_uses_rs1 || id_csr_uses_rs1)) ||
                    (idex_rd == id_rs2 && id_uses_rs2));
 
-  wire stall_mem = !dmem_ready;
-  wire stall = load_use || stall_mem;
-  wire ex_redirect = ex_take || ex_trap || ex_mret_go;
-  wire [31:0] ex_redirect_target = ex_trap ? csr_mtvec : ex_mret_go ? csr_mepc : ex_target;
-  wire flush = ex_redirect && !stall;
+  wire stall_dmem = !dmem_ready;
+  wire stall = load_use || stall_dmem;
+  wire ex_redirect_req = ex_jump_req || ex_trap || ex_mret_go || ex_halt_req;
+  wire [31:0] ex_redirect_pc = ex_trap ? csr_mtvec : ex_mret_go ? csr_mepc : ex_jump_target;
+  wire flush = ex_redirect_req && !stall;
 
-  wire [31:0] pc_next = stall ? pc : ex_redirect ? ex_redirect_target : (pc + 32'd4);
+  wire [31:0] pc_next = stall ? pc : ex_redirect_req ? ex_redirect_pc : (pc + 32'd4);
 
   // ================= 存储器接口 =================
   assign imem_addr  = pc;
@@ -309,7 +339,7 @@ module rv32i_pipe (
   // ================= 时序 =================
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      pc <= 32'd0;
+      pc <= RESET_PC;
       halt <= 1'b0;
       instret <= 32'd0;
       ifid_valid <= 1'b0;
@@ -317,8 +347,8 @@ module rv32i_pipe (
       ifid_pc <= 32'd0;
       idex_valid <= 1'b0;
       idex_pc <= 32'd0;
-      idex_a <= 32'd0;
-      idex_b <= 32'd0;
+      idex_rs1_data <= 32'd0;
+      idex_rs2_data <= 32'd0;
       idex_imm <= 32'd0;
       idex_rs1 <= 5'd0;
       idex_rs2 <= 5'd0;
@@ -340,12 +370,10 @@ module rv32i_pipe (
       exmem_mem_write <= 1'b0;
       exmem_mem_to_reg <= 1'b0;
       exmem_wb_pc4 <= 1'b0;
-      exmem_ecall <= 1'b0;
       memwb_valid <= 1'b0;
       memwb_data <= 32'd0;
       memwb_rd <= 5'd0;
       memwb_reg_write <= 1'b0;
-      memwb_ecall <= 1'b0;
     end else if (halt) begin
       // 停机：全部冻结
       pc <= pc;
@@ -355,20 +383,18 @@ module rv32i_pipe (
       memwb_data       <= mem_value;
       memwb_rd         <= exmem_rd;
       memwb_reg_write  <= exmem_reg_write;
-      memwb_ecall      <= exmem_ecall;
 
       // ---------- EX/MEM ----------
       exmem_valid      <= idex_valid && !ex_trap;
-      exmem_alu        <= ex_result;
-      exmem_sdata      <= ex_b_val;
-      exmem_pc4        <= ex_pc4;
+      exmem_alu        <= ex_wb_data;
+      exmem_sdata      <= ex_rs2_val;
+      exmem_pc4        <= ex_pc_plus4;
       exmem_rd         <= idex_rd;
       exmem_f3         <= idex_f3;
       exmem_reg_write  <= (idex_reg_write || ex_sys_csr) && idex_legal && !ex_csr_bad && !ex_trap;
       exmem_mem_write  <= idex_mem_write && idex_legal && !ex_trap;
       exmem_mem_to_reg <= idex_mem_to_reg;
       exmem_wb_pc4     <= idex_wb_pc4;
-      exmem_ecall      <= idex_ctrl[C_ECALL];
 
       // ---------- ID/EX（冲刷/阻塞时插气泡）----------
       if (flush || load_use) begin
@@ -376,8 +402,8 @@ module rv32i_pipe (
       end else begin
         idex_valid       <= ifid_valid;
         idex_pc          <= ifid_pc;
-        idex_a           <= id_rs1_val;
-        idex_b           <= id_rs2_val;
+        idex_rs1_data           <= id_rs1_val;
+        idex_rs2_data           <= id_rs2_val;
         idex_imm         <= id_imm;
         idex_rs1         <= id_rs1;
         idex_rs2         <= id_rs2;
@@ -406,7 +432,8 @@ module rv32i_pipe (
       if (memwb_valid) instret <= instret + 32'd1;
 
       // ---------- 停机判断 ----------
-      if (memwb_valid && memwb_ecall) halt <= 1'b1;
+      // ecall / ebreak（mtvec==0）在 EX 拍触发停机
+      if (ex_halt_req) halt <= 1'b1;
     end
   end
 

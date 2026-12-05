@@ -14,7 +14,7 @@ CORE_SRCS := $(SRC)/32bit_alu.v $(SRC)/control.v $(SRC)/alu_decoder.v \
 SOC_SRCS := $(CORE_SRCS) $(SRC)/rv32i_pipe.v $(SRC)/mmio.v $(SRC)/soc_top.v \
             $(wildcard $(SRC)/periph/*.v)
 
-.PHONY: all core run decodetest memtest regfile regress regress-pipe compare soc soc-pipe asm gui diagrams interactive netlist check clean
+.PHONY: all core run decodetest memtest regfile regress regress-pipe compare soc soc-pipe asm gui diagrams interactive netlist nemucompat check clean
 
 all: core
 
@@ -73,8 +73,19 @@ regress-pipe:
 compare:
 	python3 tools/regress.py --compare
 
+# ------------------------- NEMU / AM 兼容性 -------------------------
+## MEM_BASE=0x8000_0000 + 0xa000 外设窗口 + ebreak 停机
+nemucompat: $(SIM)/nemu_compat.vvp
+	$(VVP) $(SIM)/nemu_compat.vvp
+
+$(SIM)/nemu_compat.vvp: $(SOC_SRCS) $(SIM)/tb_nemu_compat.v apps/nemu_compat.hex
+	$(IVERILOG) $(IVFLAGS) -o $@ -s tb_nemu_compat $(SOC_SRCS) $(SIM)/tb_nemu_compat.v
+
+apps/nemu_compat.hex: apps/nemu_compat.S tools/rvas.py
+	python3 tools/rvas.py $< -o $@
+
 # ------------------------- 全部测试 -------------------------
-check: run memtest decodetest regfile regress soc
+check: run memtest decodetest regfile regress soc nemucompat
 
 # ------------------------- 工具 / GUI -------------------------
 asm:
