@@ -87,9 +87,10 @@ make rtt-diff       # 可选：同时与 NEMU 逐指令比对（仅 M 模式程�
 | 周期中断源 | nemu 平台没有 | 把 CLINT 的 MTIP 注册进来（平台层几十行） |
 | `atomic_xchg` | 走 `atomic_exchange` → `__atomic_exchange_4` | 单核桩：普通 load/store |
 
-> 工具链备注：本机只有 `riscv64-elf-gcc`（无 newlib）。
-> 因此 (a) AM 的 `Makefile` 需加 `-ffreestanding`；
-> (b) 需要本项目的 `sim/am_compat/include/limits.h` 垫片（通过 `CFLAGS=-I...` 注入）。
+> 工具链备注：本机使用 `riscv64-elf-gcc` + `riscv64-elf-newlib 4.6.0`。
+> newlib 安装后 AM **不需要**任何额外配置（早先临时加的 `-ffreestanding` 与
+> `sim/am_compat/include/limits.h` 垫片均已移除）。
+> 详见 [c-compile-guide.md](./c-compile-guide.md)。
 
 ### 4.3 RT-Thread
 
@@ -120,14 +121,14 @@ make rtt-diff       # 可选：同时与 NEMU 逐指令比对（仅 M 模式程�
 | AM CTE 全空壳 | M2 的主要工作量 | 以 `thread-os` 为验收器，单步 + 波形定位 |
 | AM 平台无周期中断 | 无法抢占 | 用本 SoC 的 CLINT MTIP；先在 M2 验证 |
 | RT-Thread 源码获取 | 阻塞 M3 | gitee 镜像；退路是 `thread-os`（本身即迷你 RTOS） |
-| 无 newlib | 编译失败 | `-ffreestanding` + `sim/am_compat` 垫片（已验证可行） |
+| 工具链缺 newlib | 编译失败 | **已解决**：安装 `riscv64-elf-newlib`，无需垫片 |
 | 单核 vs 多核 | 配置差异 | `CPUS=1` / `RT_THREAD_...` 单核配置 |
 
 ## 7. 目录约定（本项目内新增）
 
 ```
-sim/am_compat/include/limits.h   # 裸机头文件垫片
 sim/tb_am.v                      # AM 程序运行器（UART 监视）
+docs/c-compile-guide.md          # 工具链与编译教程
 sim/veri/                        # Verilator 宿主（M1 起扩展）
 tools/elf2hex.py                 # ELF → hex（已有）
 docs/rtthread-plan.md            # 本文档
@@ -144,13 +145,11 @@ docs/rtthread-plan.md            # 本文档
       #   [am] HALT pc=800000c8 cycles=1344 uart_bytes=96
       ```
 
-      三个前置条件（都已落地）：
-      1. `abstract-machine/Makefile` 的 `CFLAGS` 增加 `-ffreestanding`
-         （本机 riscv64-elf-gcc 无 newlib，`<stdint.h>` 需要它）
-      2. `sim/am_compat/include/limits.h`：GCC 的 limits.h 会 `include_next`
-         找 libc 版本，这里提供最小实现（经 `CFLAGS=-I...` 注入）
-      3. `sim/tb_am.v`：MEM_WORDS=16384（AM 默认栈顶在镜像后 32KB）
-      4. `mmio` 增加 UART TX FIFO（AM 的 `putch` 不等 busy，否则丢字符）
+      需要的前置条件（都已落地）：
+      1. `sim/tb_am.v`：MEM_WORDS=16384（AM 默认栈顶在镜像后 32KB）
+      2. `mmio` 增加 UART TX FIFO（AM 的 `putch` 不等 busy，否则丢字符）
+      3. `soc_top` 的 `UART_CLK_PER_BIT` 参数（仿真设 1 提速）
+      > newlib 装好后 AM 可原样编译，无需 `-ffreestanding` 或头文件垫片。
 - [ ] M1：内存外置
 - [ ] M2：CTE + thread-os
 - [ ] M3：RT-Thread + msh

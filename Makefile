@@ -111,11 +111,10 @@ AM_HOME   ?= $(HOME)/PROJECT/ysyx-workbench/ics/abstract-machine
 AM_APPS   ?= $(AM_HOME)/../am-kernels
 AM_APP    ?= kernels/hello
 AM_CROSS  ?= riscv64-elf-
-AM_COMPAT := $(CURDIR)/sim/am_compat/include
 
 ## M0：用 AM 编译 hello 并在本核上运行（终端应打印 Hello, AbstractMachine!）
 am-hello: $(SIM)/am_test.vvp
-	CFLAGS="-I$(AM_COMPAT)" $(MAKE) -C $(AM_APPS)/$(AM_APP) \
+	$(MAKE) -C $(AM_APPS)/$(AM_APP) \
 	    ARCH=riscv32-nemu CROSS_COMPILE=$(AM_CROSS)
 	python3 tools/elf2hex.py \
 	    $(AM_APPS)/$(AM_APP)/build/$(notdir $(AM_APP))-riscv32-nemu.elf \
